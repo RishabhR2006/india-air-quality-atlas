@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City Air Version Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#EEF2F1; --surface:#FFFFFF; --ink:#15242B; --muted:#51656D; --line:#C9D5D6;
+  --accent:#1F6F8B; --accent-soft:#DCEAF0; --haze:#A8761F; --haze-soft:#F4E9D3;
+  --bad:#B23A3A; --good:#2E7D4F; --good-soft:#DDF0E4; --wait:#6B7C85; --wait-soft:#E3E9EB;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F1A1F; --surface:#16252C; --ink:#E4ECEE; --muted:#9DB0B7; --line:#2C3F47;
+    --accent:#6BB8D4; --accent-soft:#1B3844; --haze:#E0B35E; --haze-soft:#3A2F1A;
+    --bad:#F08A8A; --good:#7FCF9C; --good-soft:#1C3326; --wait:#9DB0B7; --wait-soft:#223138;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F1A1F; --surface:#16252C; --ink:#E4ECEE; --muted:#9DB0B7; --line:#2C3F47;
+  --accent:#6BB8D4; --accent-soft:#1B3844; --haze:#E0B35E; --haze-soft:#3A2F1A;
+  --bad:#F08A8A; --good:#7FCF9C; --good-soft:#1C3326; --wait:#9DB0B7; --wait-soft:#223138;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--body);margin:0}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:20px;padding-block:40px 64px}
+.prose{max-width:68ch}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(2rem,5vw,3rem);font-weight:700}
+h2{font-size:1.5rem;font-weight:700;margin-bottom:12px}
+h3{font-size:1.1rem;font-weight:700}
+p{margin:0 0 12px}
+.eyebrow{font:500 .75rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+.lede{font-size:1.1rem;color:var(--muted);margin-top:14px}
+section{margin-top:52px}
+.muted{color:var(--muted)}
+.status-bar{display:flex;flex-wrap:wrap;gap:10px 24px;margin-top:22px;padding:14px 18px;background:var(--surface);border:1px solid var(--line);border-radius:10px;font-size:.95rem}
+.status-bar b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font:500 .72rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:999px}
+.pill.planned{background:var(--wait-soft);color:var(--wait)}
+.pill.done{background:var(--good-soft);color:var(--good)}
+.pill.running{background:var(--haze-soft);color:var(--haze)}
+
+.versions{display:flex;flex-direction:column;gap:14px;margin-top:18px}
+.ver{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:grid;grid-template-columns:72px 1fr;gap:6px 18px}
+.ver .vid{grid-row:span 3;font:700 1.6rem/1 var(--display);color:var(--accent)}
+.ver.planned .vid{color:var(--wait)}
+.ver .head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.ver p{margin:0;color:var(--muted);font-size:.95rem}
+.ver .result{font-size:.93rem;margin-top:6px}
+.ver .result b{color:var(--ink)}
+@media (max-width:560px){ .ver{grid-template-columns:1fr} .ver .vid{grid-row:auto} }
+
+.scroll{overflow-x:auto;margin-top:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:720px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font:600 .72rem/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+th.num{text-align:right}
+tr:last-child td{border-bottom:0}
+td.best{color:var(--good);font-weight:600}
+td.bad{color:var(--bad);font-weight:600}
+table.wrap td{white-space:normal}
+.dash{color:var(--line)}
+
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:16px}
+.chart{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.chart h3{font-size:1rem;margin-bottom:2px}
+.chart .sub{font-size:.85rem;color:var(--muted);margin-bottom:10px}
+.chart svg{width:100%;height:auto;display:block}
+.chart svg text{fill:var(--muted);font:11px var(--mono)}
+.empty{border:1.5px dashed var(--line);border-radius:8px;padding:28px 16px;text-align:center;color:var(--muted);font-size:.9rem}
+.defs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 24px;margin-top:14px;font-size:.93rem}
+.defs dt{font:600 .85rem var(--mono);color:var(--ink)}
+.defs dd{margin:0 0 6px;color:var(--muted)}
+.log{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-direction:column;gap:8px;max-width:820px}
+.log li{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:.93rem}
+.log .pill{justify-self:start;margin-top:2px}
+@media (max-width:560px){.log li{grid-template-columns:1fr;gap:6px}}
+.funnel td:first-child{white-space:normal}
+.funnel tr.total td{font-weight:600;background:var(--accent-soft)}
+.findings{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:14px}
+.findings div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.findings b{font:700 1.4rem/1.1 var(--display);color:var(--accent)}
+.findings span{font-size:.92rem;color:var(--muted)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:20px}
+.figs figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+.figs img{display:block;width:100%;height:auto}
+.figs figcaption{font-size:.85rem;color:#51656D;margin-top:6px}
+.foot{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+</style>
+
+<div class="wrap">
+  <header class="prose">
+    <div class="eyebrow">BDA Project · Version log</div>
+    <h1>City air model: every version, side by side</h1>
+    <p class="lede">Each time the model changes in a meaningful way, it gets a version number, a plain-language note on what changed, and its measured results. This page compares them all.</p>
+    <p class="prose" style="margin-top:6px"><a href="index.html">Interactive dashboard</a> · <a href="how-it-works.html">How the model works</a></p>
+  </header>
+
+  <div class="status-bar" id="status"></div>
+
+  <section>
+    <h2>The versions</h2>
+    <p class="prose muted">All ten versions have been built and measured. Each one's numbers come from its own result files, and every version is also saved as a numbered zip.</p>
+    <div class="versions" id="versions"></div>
+  </section>
+
+  <section id="v1">
+    <h2>V1 results: the data, cleaned and explored</h2>
+    <h3 style="margin-top:8px">What cleaning did, rule by rule</h3>
+    <div class="scroll"><table class="funnel">
+      <thead><tr><th>Step</th><th class="num">Rows left</th><th class="num">Removed</th><th>What was removed</th></tr></thead>
+      <tbody>
+        <tr><td>Raw readings downloaded</td><td class="num">221,748,209</td><td class="num"></td><td></td></tr>
+        <tr><td>1 · Readable number and time</td><td class="num">221,599,009</td><td class="num">149,200</td><td>Repeated header lines, blank values</td></tr>
+        <tr><td>2 · The 6 pollutants + 4 weather readings</td><td class="num">191,128,363</td><td class="num">30,470,646</td><td>NO and NOx readings we don't use</td></tr>
+        <tr><td>3 · One unit per pollutant</td><td class="num">191,128,363</td><td class="num">0</td><td>Nothing removed. Units corrected.</td></tr>
+        <tr><td>4 · Physically possible values</td><td class="num">188,761,211</td><td class="num">2,367,152</td><td>Negatives, zero dust, instrument-limit codes</td></tr>
+        <tr><td>5 · Duplicates</td><td class="num">187,835,246</td><td class="num">925,965</td><td>Same station, pollutant and time seen twice</td></tr>
+        <tr><td>6 · Averaged into hourly values</td><td class="num">58,526,560</td><td class="num"></td><td>15-minute readings become one hourly value</td></tr>
+        <tr><td>7 · Stuck sensors</td><td class="num">57,939,326</td><td class="num">587,234</td><td>Same value 8+ hours in a row (1.0%)</td></tr>
+        <tr class="total"><td>Final table: station-hours</td><td class="num">7,615,109</td><td class="num"></td><td>One row per station per hour, 10 measurement columns</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:10px">PM2.5 came out higher than PM10 in 1.7% of hours (115,259 of 6,791,514). That can't physically happen, so it shows how often the two instruments disagree. These hours are kept but noted.</p>
+
+    <h3 style="margin-top:28px">What the data shows (Feb 2025 – Sep 2026)</h3>
+    <div class="findings">
+      <div><b>Gurugram</b><span>worst city: average PM2.5 of 94.8 µg/m³, 2.4 times India's annual limit of 40. 14 of the top 15 cities are in or around Delhi (Haryana and western UP). The exception is Byrnihat, an industrial town in Meghalaya.</span></div>
+      <div><b>Aizawl</b><span>cleanest city: 17.7 µg/m³. Hill and coastal towns fill the bottom of the list.</span></div>
+      <div><b>10 pm</b><span>worst hour for PM2.5. The cleanest is 4 pm, when sunshine and wind spread pollution out.</span></div>
+      <div><b>December</b><span>worst month (about 85 µg/m³). August is the cleanest (about 25), because monsoon rain washes the air.</span></div>
+      <div><b>0.74</b><span>correlation between PM2.5 and PM10, which rise and fall together. Ozone moves on its own, peaking in sunny afternoons.</span></div>
+      <div><b>−6% to −12%</b><span>the typical change in PM2.5, comparing the same station in the same month then and now (corrected in V6, see below). V1's quick comparison said −23%, which was inflated because the two periods covered a different mix of months.</span></div>
+    </div>
+
+    <div class="figs">
+      <figure><img src="img/city_ranking_pm25.png" alt="Bar chart of the 15 most polluted cities by average PM2.5"><figcaption>Most polluted cities. The dashed line is India's annual limit.</figcaption></figure>
+      <figure><img src="img/monthly_cycle.png" alt="Bar charts of each pollutant's average by calendar month"><figcaption>Every pollutant except SO₂ and O₃ is worst in winter and lowest in the monsoon.</figcaption></figure>
+      <figure><img src="img/diurnal_cycle.png" alt="Line charts of each pollutant's average by hour of day"><figcaption>Daily cycle: night-time build-up, an afternoon dip, and an ozone peak around 2 pm.</figcaption></figure>
+      <figure><img src="img/pollutant_correlation.png" alt="Correlation grid between the six pollutants"><figcaption>Which pollutants move together, hour by hour.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="v2">
+    <h2>V2 results: first predictions</h2>
+    <p class="prose">The model sees what the air was like at a station now (plus a few hours back and the same hour yesterday) and guesses PM2.5 later. It learned from 2.1 million examples (Feb 2025 – Feb 2026) and was tested on 860,000 examples from Mar – Sep 2026 that it had never seen.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Predicting</th><th>Method</th><th class="num">Avg miss (MAE)</th><th class="num">RMSE</th><th class="num">R²</th><th class="num">vs simple guess</th></tr></thead>
+      <tbody>
+        <tr><td>1 hour ahead</td><td>"Same as now" guess</td><td class="num best">6.18</td><td class="num">17.96</td><td class="num">0.636</td><td class="num"></td></tr>
+        <tr><td>1 hour ahead</td><td>Linear Regression</td><td class="num">6.64</td><td class="num best">16.99</td><td class="num best">0.674</td><td class="num">−7.4%</td></tr>
+        <tr><td>24 hours ahead</td><td>"Same as now" guess</td><td class="num">12.68</td><td class="num">28.35</td><td class="num">0.061</td><td class="num"></td></tr>
+        <tr><td>24 hours ahead</td><td>Linear Regression</td><td class="num best">11.93</td><td class="num best">24.29</td><td class="num best">0.311</td><td class="num">+5.9%</td></tr>
+      </tbody>
+    </table></div>
+    <div class="findings">
+      <div><b>1 hour</b><span>Air changes slowly, so "same as now" is very hard to beat. Linear Regression makes fewer big mistakes (lower RMSE) but a slightly bigger average miss. It pulls every guess a little towards the average.</span></div>
+      <div><b>24 hours</b><span>Here the simple guess falls apart (R² 0.06), and the model does better: 5.9% smaller average miss and R² 0.31. Its most useful clues were the current level, the same hour yesterday and the month.</span></div>
+      <div><b>Why it's limited</b><span>A straight-line model can't capture things like "night + winter + already polluted = much worse". V3 tries tree-based models that can.</span></div>
+    </div>
+    <p class="prose muted" style="margin-top:10px">Units: µg/m³. The test months (Mar – Sep) include the clean monsoon, so the average misses are smaller than they would be in winter.</p>
+  </section>
+
+  <section id="v3">
+    <h2>V3 results: stronger predictions</h2>
+    <p class="prose">V3 gives each example 23 clues instead of 10, and tries two tree-based models that can learn curved "if this and that" patterns. Every clue has to be present, so the test set is smaller than V2's. That's why the fair way to compare versions is the <b>"vs simple guess"</b> column, which is measured on exactly the same rows.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Predicting</th><th>Method</th><th class="num">Avg miss (MAE)</th><th class="num">RMSE</th><th class="num">R²</th><th class="num">vs simple guess</th><th class="num">Training time</th></tr></thead>
+      <tbody>
+        <tr><td>1 hour ahead</td><td>"Same as now" guess</td><td class="num">6.21</td><td class="num">16.55</td><td class="num">0.676</td><td class="num"></td><td class="num"></td></tr>
+        <tr><td>1 hour ahead</td><td>Linear Regression</td><td class="num">6.50</td><td class="num">15.59</td><td class="num">0.713</td><td class="num">−4.7%</td><td class="num">12 s</td></tr>
+        <tr><td>1 hour ahead</td><td><b>Random Forest</b></td><td class="num best">6.06</td><td class="num best">15.38</td><td class="num best">0.721</td><td class="num best">+2.3%</td><td class="num">6.5 min</td></tr>
+        <tr><td>1 hour ahead</td><td>Gradient-Boosted Trees</td><td class="num">6.13</td><td class="num">16.08</td><td class="num">0.695</td><td class="num">+1.1%</td><td class="num">13.8 min</td></tr>
+        <tr><td>24 hours ahead</td><td>"Same as now" guess</td><td class="num">12.86</td><td class="num">26.92</td><td class="num">0.127</td><td class="num"></td><td class="num"></td></tr>
+        <tr><td>24 hours ahead</td><td>Linear Regression</td><td class="num">11.91</td><td class="num">23.50</td><td class="num">0.335</td><td class="num">+7.4%</td><td class="num">7 s</td></tr>
+        <tr><td>24 hours ahead</td><td><b>Random Forest</b></td><td class="num best">11.70</td><td class="num best">23.24</td><td class="num best">0.349</td><td class="num best">+9.0%</td><td class="num">6.0 min</td></tr>
+        <tr><td>24 hours ahead</td><td>Gradient-Boosted Trees</td><td class="num">11.89</td><td class="num">23.85</td><td class="num">0.314</td><td class="num">+7.5%</td><td class="num">22.2 min</td></tr>
+      </tbody>
+    </table></div>
+    <div class="findings">
+      <div><b>Random Forest</b><span>best at both horizons, and much faster to train than Gradient-Boosted Trees. At 24 hours it beats the simple guess by 9.0%; V2's straight-line model managed 5.9%.</span></div>
+      <div><b>Recent PM2.5</b><span>matters most. The top clues were the current level (28–37% of the forest's decisions), the value an hour ago, and the 24-hour average. PM10 helps a little.</span></div>
+      <div><b>Weather</b><span>barely helped. The station's own recent history already carries most of what temperature and humidity would add. A real weather forecast for the next day would likely help more.</span></div>
+      <div><b>Delhi</b><span>is hardest to predict: its average miss 24 hours ahead is 20.6 µg/m³, against 11.7 overall, because its air swings much more.</span></div>
+    </div>
+  </section>
+
+  <section id="v4">
+    <h2>V4 results: station groups and unusual readings</h2>
+    <h3 style="margin-top:8px">5 kinds of station</h3>
+    <p class="prose muted">K-Means looked at 449 stations with enough data and sorted them by fingerprint alone. It was never told where they are, yet the groups line up with geography.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Group</th><th class="num">Stations</th><th class="num">Avg PM2.5</th><th class="num">Avg NO₂</th><th class="num">Night ÷ day</th><th class="num">Winter ÷ monsoon</th><th>Typical cities</th></tr></thead>
+      <tbody>
+        <tr><td>Delhi-NCR belt</td><td class="num">56</td><td class="num">76.7</td><td class="num">38.5</td><td class="num">1.59</td><td class="num">5.39</td><td>Delhi, Ghaziabad, Meerut</td></tr>
+        <tr><td>Ganges plain</td><td class="num">114</td><td class="num">51.2</td><td class="num">22.1</td><td class="num">1.29</td><td class="num">2.46</td><td>Moradabad, Lucknow, Patna</td></tr>
+        <tr><td>Evening-traffic cities</td><td class="num">77</td><td class="num">37.3</td><td class="num">20.6</td><td class="num">1.45</td><td class="num">3.66</td><td>Jodhpur, Jaipur, Nagpur</td></tr>
+        <tr><td>Low-NO₂ stations</td><td class="num">72</td><td class="num">33.1</td><td class="num">9.1</td><td class="num">1.27</td><td class="num">2.64</td><td>Mumbai, Agra, Prayagraj</td></tr>
+        <tr><td>Steadier south and coast</td><td class="num">130</td><td class="num">31.7</td><td class="num">16.9</td><td class="num">1.08</td><td class="num">2.84</td><td>Mumbai, Hyderabad, Bengaluru</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:10px">The group names are ours, based on each group's numbers. The silhouette score is 0.27: the groups are real, but they overlap. Many stations sit between two kinds. The "evening-traffic" group's NO₂ is 2.4 times higher in the evening rush than in the afternoon.</p>
+
+    <h3 style="margin-top:28px">Unusual readings</h3>
+    <div class="findings">
+      <div><b>4,418</b><span>of 613,225 test hours flagged (0.72%). A flag means the reading missed the model's 1-hour prediction by far more than usual for that station, and by at least 50 µg/m³.</span></div>
+      <div><b>2,724 / 1,694</b><span>sudden spikes vs sudden drops. A sudden drop is often a sensor restarting or a bad reading.</span></div>
+      <div><b>161</b><span>station-days with 5 or more flags. Clusters like these usually mean a faulty sensor, not a real event.</span></div>
+      <div><b>Dharwad</b><span>has the strongest flag. On 14 Apr 2026 at 1 pm, PM2.5 jumped from 30 to 755 in one hour, against an expected 32, while the other stations in its group stayed normal. That's almost certainly a sensor glitch.</span></div>
+    </div>
+    <div class="figs">
+      <figure><img src="img/kmeans_silhouette.png" alt="Silhouette score for 3 to 8 groups, highest at 5"><figcaption>How K was chosen: 5 groups gave the cleanest separation.</figcaption></figure>
+      <figure><img src="img/anomalies_by_hour.png" alt="Number of flagged readings by hour of day"><figcaption>When the unusual readings happen, by hour of day.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="v5">
+    <h2>V5 results: is Spark actually faster?</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Share of data</th><th class="num">Raw readings</th><th class="num">pandas (1 core)</th><th class="num">Spark, 1 core</th><th class="num">Spark, 8 cores</th><th class="num">Spark 8 vs pandas</th></tr></thead>
+      <tbody>
+        <tr><td>1%</td><td class="num">2,103,515</td><td class="num best">3.0 s</td><td class="num">20.2 s</td><td class="num">26.5 s</td><td class="num">0.11×</td></tr>
+        <tr><td>10%</td><td class="num">24,278,268</td><td class="num best">37.7 s</td><td class="num">56.1 s</td><td class="num">41.6 s</td><td class="num">0.91×</td></tr>
+        <tr><td>50%</td><td class="num">113,682,193</td><td class="num">171.8 s</td><td class="num">194.3 s</td><td class="num best">104.3 s</td><td class="num">1.65×</td></tr>
+        <tr><td>100%</td><td class="num">221,748,209</td><td class="num">338.0 s</td><td class="num">354.1 s</td><td class="num best">173.1 s</td><td class="num">1.95×</td></tr>
+      </tbody>
+    </table></div>
+    <div class="findings">
+      <div><b>Small data</b><span>pandas wins easily. Spark spends about 20 seconds just starting up and planning, which is wasted on 2 million rows.</span></div>
+      <div><b>~50%</b><span>of the data (114 million rows) is where Spark on 8 cores overtakes pandas. The gap keeps growing with more data.</span></div>
+      <div><b>About 2×</b><span>faster on the full data, not 8×. All 8 cores share one disk and must unzip every file. A real cluster has many disks and machines, so it would scale further.</span></div>
+      <div><b>Memory</b><span>pandas only managed the full data by working one file at a time. Loading everything at once would need more memory than this laptop has. Spark handles that for us.</span></div>
+    </div>
+    <p class="prose muted" style="margin-top:10px">Spark found 9,295 city-months and pandas 9,269, 0.3% apart. V6 traced this to 3 stations with no city name (pandas drops blank groups, Spark keeps them). After the fix, both find exactly 9,305.</p>
+  </section>
+
+  <section id="v6">
+    <h2>V6 results: cleaner data and a better model</h2>
+    <p class="prose">V6 is about getting things <b>right</b> as much as better scores. Every finding below was checked, and three earlier results were corrected along the way.</p>
+
+    <h3 style="margin-top:18px">What the model changes did (same test hours for every row)</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Model</th><th class="num">24 h: avg miss</th><th class="num">24 h: vs simple guess</th><th class="num">1 h: avg miss</th><th class="num">1 h: vs simple guess</th></tr></thead>
+      <tbody>
+        <tr><td>"Same as now" guess</td><td class="num">12.44</td><td class="num"></td><td class="num">6.07</td><td class="num"></td></tr>
+        <tr><td>Linear Regression, all clues</td><td class="num">12.23</td><td class="num">+1.7%</td><td class="num">6.37</td><td class="num">−5.1%</td></tr>
+        <tr><td>Random Forest, V3's clues</td><td class="num">11.34</td><td class="num">+8.9%</td><td class="num">5.89</td><td class="num">+3.0%</td></tr>
+        <tr><td>Random Forest, V3's + new clues</td><td class="num">11.59</td><td class="num">+6.8%</td><td class="num">5.89</td><td class="num">+2.9%</td></tr>
+        <tr><td><b>Random Forest, V3's clues, log scale</b></td><td class="num best">10.90</td><td class="num best">+12.4%</td><td class="num best">5.69</td><td class="num best">+6.2%</td></tr>
+        <tr><td>Random Forest, V3's + new clues, log scale</td><td class="num">11.14</td><td class="num">+10.4%</td><td class="num">5.71</td><td class="num">+5.9%</td></tr>
+      </tbody>
+    </table></div>
+    <div class="findings">
+      <div><b>Log scale</b><span>is what helped. PM2.5 has rare, huge spikes; learning on a log scale stops those few hours from dominating, so the typical prediction gets closer. The trade-off: rare big misses are slightly larger (RMSE 22.4 vs 22.2 at 24 h).</span></div>
+      <div><b>New clues</b><span>(7-day average, the station's usual level for that hour and month) did <i>not</i> help. The recent hours already carry that information. V6's model uses V3's simpler set.</span></div>
+      <div><b>1.6 million</b><span>learning examples at 1 hour ahead, 1.1 million at 24 hours, from 533 stations. Tested on 588,000 and 363,000 hours from Mar – Sep 2026.</span></div>
+    </div>
+
+    <h3 style="margin-top:28px">Data fixes and corrections</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>What</th><th>Found by</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td>3 stations had no city (Navi Mumbai, Jorapokhar, Haldia)</td><td>Spark and pandas disagreed by 0.3%</td><td>Fixed; they now agree exactly (9,305 each)</td></tr>
+        <tr><td>4 stations recorded under two names ("ITO, Delhi" / "ITO, New Delhi")</td><td>Same coordinates, different names</td><td>Merged: 536 → 533 stations</td></tr>
+        <tr><td>7 stations with faulty PM instruments</td><td>Karwar, a clean coastal town, ranked "worst city"</td><td>Rule 8 removes their PM readings (21,448 PM2.5 hours)</td></tr>
+        <tr><td>"Then vs now" said −23%</td><td>Periods covered different mixes of months</td><td>Matched comparison: −5.9% (−12.5% without 2020)</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:10px">Faulty stations under rule 8: Karwar, Bidar, Coimbatore (PSG College), Hassan, Nagapattinam, Kolar (typical hour below 60 but 500+ in over 5% of hours) and Shillong JN Stadium (PM2.5 above PM10 in 66% of hours). With cleaner data K-Means now finds 6 station groups (silhouette 0.277), including a small "cleanest air" group of hill towns (Aizawl, Gangtok, Shillong, Dehradun, Tirunelveli).</p>
+
+    <h3 style="margin-top:28px">Reliability</h3>
+    <div class="findings">
+      <div><b>13 tests</b><span>check city names, station merging, value limits, the time-shift logic across gaps, the stuck-sensor rule and rule 8. All pass.</span></div>
+      <div><b>1 command</b><span>run_all.py reruns the whole pipeline in order, stopping with a clear message if any step fails.</span></div>
+      <div><b>≤ 4.5 GB</b><span>of memory for any Spark job, down from 8+, so it runs on this laptop alongside Windows without being stopped.</span></div>
+    </div>
+  </section>
+
+  <section id="v7">
+    <h2>V7 results: tested on a winter</h2>
+    <p class="prose">V6 was only ever tested on March–September. V7 asks the harder question: does the model still work on a <b>winter it has never seen</b>, when smog is far worse than anything in its learning months? Each idea was built, run on real data and measured with a 95% confidence range; ideas that made things worse were dropped. The target is the <b>average PM2.5 over the next 24 hours</b>, the number India's AQI uses, compared against "the same as the last 24 hours".</p>
+
+    <h3 style="margin-top:18px">The model ladder: each row adds one group of clues</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Model</th><th class="num">Winter: avg miss</th><th class="num">Winter: vs simple guess</th><th class="num">Spring–monsoon: avg miss</th><th class="num">Spring–monsoon: vs simple guess</th></tr></thead>
+      <tbody>
+        <tr><td>"Same as the last 24 hours"</td><td class="num">15.31</td><td class="num"></td><td class="num">8.00</td><td class="num"></td></tr>
+        <tr><td>V6's approach (predict the level)</td><td class="num">20.14</td><td class="num bad">−31.6%</td><td class="num">—</td><td class="num"></td></tr>
+        <tr><td>V6's clues, predicting the <b>change</b></td><td class="num">14.85</td><td class="num">+3.0%</td><td class="num">7.18</td><td class="num">+10.2%</td></tr>
+        <tr><td>+ ERA5 weather</td><td class="num">14.58</td><td class="num">+4.7%</td><td class="num">7.15</td><td class="num">+10.6%</td></tr>
+        <tr><td>+ neighbouring stations</td><td class="num">14.57</td><td class="num">+4.8%</td><td class="num">7.15</td><td class="num">+10.6%</td></tr>
+        <tr><td><b>+ upwind stations (V7 final model)</b></td><td class="num">14.51</td><td class="num">+5.2%</td><td class="num">7.15</td><td class="num">+10.6%</td></tr>
+        <tr><td class="muted">+ a perfect weather forecast (upper bound only)</td><td class="num muted">14.36</td><td class="num muted">+6.2%</td><td class="num muted">7.03</td><td class="num muted">+12.1%</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:8px">Winter: learned Feb–Oct 2025, tested on 847,669 hours of Nov 2025 – Feb 2026. Spring–monsoon: learned Feb 2025 – Feb 2026, tested on 1,460,249 hours of Mar – Sep 2026. Every row from "V6's clues" to the final model is the average of 3 forests trained with different random seeds (one forest's winter score moved by up to 1.5 points with its seed). The perfect-forecast row is a single forest. Tree settings were tuned on the last two learning months, never on the test: 100 trees looked slightly better there, but one 100-tree forest did worse on the winter test (+4.3%), so the 3-forest average of 60-tree forests is the final model. Boundary check: a 24-hour target made just before a test period reaches about 12 hours into it; retraining without the last training day gives +5.1% (winter) and +10.5% (spring–monsoon) instead of +5.2% and +10.6%, so the overlap made no real difference.</p>
+    <div class="findings">
+      <div><b>−31.6%</b><span>V6's way of predicting lost badly to the simple guess in the unseen winter. Tree models can't predict above anything they learned from, and winter smog was new.</span></div>
+      <div><b>Predict the change</b><span>The recent level carries the smog; the model learns only how things move from there. This turned −31.6% into a gain in both seasons.</span></div>
+      <div><b>Upwind, winter only</b><span>Stations the wind is blowing from added a reliable gain in winter (+0.41 points, 95% range +0.23 to +0.59, measured on 3-seed averages) and none in the monsoon, when rain washes smog out before it travels.</span></div>
+      <div><b>Weather</b><span>The biggest single gain, reliable in both seasons (+1.8 points in winter, +0.4 in spring–monsoon).</span></div>
+      <div><b>Neighbours alone</b><span>No reliable gain (winter +0.11, range −0.05 to +0.28). A single-forest run had said they helped; averaging over random seeds showed that was luck.</span></div>
+    </div>
+
+    <h3 style="margin-top:28px">Other forecast horizons (same approach)</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Predicting</th><th>Test</th><th class="num">"Same as now" miss</th><th class="num">V6's clues</th><th class="num">Final clues (+ weather, neighbours, upwind)</th></tr></thead>
+      <tbody>
+        <tr><td>Value 24 hours ahead</td><td>Winter</td><td class="num">24.36</td><td class="num bad">−4.6%</td><td class="num best">+2.7%</td></tr>
+        <tr><td>Value 24 hours ahead</td><td>Spring–monsoon</td><td class="num">13.25</td><td class="num">+13.1%</td><td class="num best">+13.6%</td></tr>
+        <tr><td>Value 1 hour ahead</td><td>Winter</td><td class="num">10.71</td><td class="num">+4.3%</td><td class="num best">+6.7%</td></tr>
+        <tr><td>Value 1 hour ahead</td><td>Spring–monsoon</td><td class="num">6.61</td><td class="num">+6.4%</td><td class="num best">+6.8%</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:8px">Predicting a single hour a day ahead in an unseen winter, V6's clues alone lose to "same as now"; weather and upwind stations are what make the model useful there.</p>
+
+    <h3 style="margin-top:28px">Ranges and Poor-day warnings</h3>
+    <div class="findings" id="v7-warn-findings">
+      <div><b>90% ranges</b><span>Calibrated once, they missed in spring–monsoon (87.5%), because the calibration months came from another season. Re-calibrating every day from the last two weeks of known results gives 90.1% in winter and 89.1% in spring–monsoon, with every station group at 88% or more.</span></div>
+      <div><b>Poor-day classifier</b><span>Comparing the final forecast with 90 µg/m³ did slightly worse than "the last 24 hours were Poor" (F1 0.807 vs 0.812 in winter). A classifier trained on the yes/no question (3 forests averaged) beats it reliably in winter (F1 0.820 vs 0.812, 95% range of the gain +0.004 to +0.012) and is ahead in spring–monsoon (0.494 vs 0.483, range dipping just below zero). With one forest alone, one of the three seeds lost the winter gain.</span></div>
+      <div><b>Forecast view</b><span>The dashboard now shows each city's daily forecast against what happened, with its 90% range and the days a warning was issued, for 248 cities over 324 test days.</span></div>
+    </div>
+
+    <h3 style="margin-top:28px">What did not work</h3>
+    <div class="scroll"><table class="wrap">
+      <thead><tr><th>Idea</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>Travel-time upwind (the upwind reading from when the air left it)</td><td>Reliably worse in winter (−1.3 points, 95% range −1.9 to −0.8). Dropped.</td></tr>
+        <tr><td>Calibrating ranges once</td><td>Missed 90% in spring–monsoon. Replaced by daily rolling calibration.</td></tr>
+        <tr><td>Deeper trees (depth 16)</td><td>Worse on the validation months (+8.7% vs +9.4%) and much slower.</td></tr>
+        <tr><td>Nearby stations without wind direction</td><td>No reliable gain once random-seed luck is averaged out (an earlier single-forest result had suggested one).</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="v8">
+    <h2>V8 results: multi-day trend clues</h2>
+    <p class="prose">V7's clues looked back only 24 hours, yet winter smog builds up over several days of still air and clears over several days of wind or rain. V8 adds four clues: the 3-day and 7-day averages, <b>the last 24 hours minus the last 7 days</b> (building up or clearing?), and the neighbouring stations' change since yesterday. A different learner, Gradient-Boosted Trees, was tried at the same time. Both were judged on the last two learning months first, with the test months untouched; only the winner went on to the tests, with 3 forests.</p>
+
+    <h3 style="margin-top:18px">Choosing on the learning months (test untouched)</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Candidate</th><th class="num">Before winter test: vs simple guess</th><th class="num">Before spring–monsoon test: vs simple guess</th></tr></thead>
+      <tbody>
+        <tr><td>V7's forest</td><td class="num">+8.6%</td><td class="num">+10.7%</td></tr>
+        <tr><td><b>V7's forest + multi-day trend</b></td><td class="num best">+11.2%</td><td class="num best">+12.4%</td></tr>
+        <tr><td>Gradient-Boosted Trees (aiming straight at the average miss)</td><td class="num bad">+2.2%</td><td class="num">not run (far behind)</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 style="margin-top:28px">On the tests (3 forests averaged)</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Model</th><th class="num">Winter: avg miss</th><th class="num">Winter: vs simple guess</th><th class="num">Spring–monsoon: avg miss</th><th class="num">Spring–monsoon: vs simple guess</th></tr></thead>
+      <tbody>
+        <tr><td>"Same as the last 24 hours"</td><td class="num">15.31</td><td class="num"></td><td class="num">8.00</td><td class="num"></td></tr>
+        <tr><td>V7 final (weather + neighbours + upwind)</td><td class="num">14.51</td><td class="num">+5.2%</td><td class="num">7.15</td><td class="num">+10.6%</td></tr>
+        <tr><td><b>+ multi-day trend (V8 final model)</b></td><td class="num best">13.96</td><td class="num best">+8.8%</td><td class="num best">6.95</td><td class="num best">+13.1%</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:8px">Same test hours as V7 (847,669 in winter, 1,460,249 in spring–monsoon). The three single forests agree to within 0.05 points (winter +8.58, +8.59, +8.57%; spring–monsoon +13.02, +13.00, +12.97%), so this is not the luck of one seed.</p>
+    <div class="findings">
+      <div><b>+3.5 points</b><span>The trend clues' gain in winter (95% range +1.9 to +5.1), measured on 3-forest averages over 1,000 resampled sets of days.</span></div>
+      <div><b>+2.5 points</b><span>Their gain in spring–monsoon (95% range +1.9 to +3.1): unlike upwind stations, they help in both seasons.</span></div>
+      <div><b>Top clue</b><span>"Last 24 hours minus last 7 days" is now the forest's most useful clue in both seasons (16% and 21% of its importance).</span></div>
+      <div><b>A flipped result</b><span>V6 had found a 7-day average useless, but V6 predicted the level and was only tested on spring–monsoon. Under V7's harder test and its change-predicting model, the multi-day trend is the biggest gain after weather.</span></div>
+    </div>
+    <div class="scroll" style="margin-top:14px"><table>
+      <thead><tr><th>Also improved</th><th class="num">Winter: V7</th><th class="num">Winter: V8</th><th class="num">Spring–monsoon: V7</th><th class="num">Spring–monsoon: V8</th></tr></thead>
+      <tbody>
+        <tr><td>Share of ups and downs explained (R²)</td><td class="num">0.795</td><td class="num best">0.813</td><td class="num">0.686</td><td class="num best">0.701</td></tr>
+        <tr><td>Right AQI band</td><td class="num">67.9%</td><td class="num best">68.9%</td><td class="num">78.5%</td><td class="num best">79.0%</td></tr>
+        <tr><td>90% range: coverage</td><td class="num">90.1%</td><td class="num">90.0%</td><td class="num">89.1%</td><td class="num">89.0%</td></tr>
+        <tr><td>90% range: typical width (µg/m³)</td><td class="num">53</td><td class="num best">51</td><td class="num">26</td><td class="num best">25</td></tr>
+        <tr><td>Value 24 hours ahead: vs simple guess</td><td class="num">+2.7%</td><td class="num best">+3.3%</td><td class="num">+13.6%</td><td class="num best">+14.9%</td></tr>
+        <tr><td>Value 1 hour ahead: vs simple guess</td><td class="num">+6.7%</td><td class="num best">+7.5%</td><td class="num">+6.8%</td><td class="num best">+7.0%</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 style="margin-top:28px">Poor-day warnings</h3>
+    <div class="findings" id="v8-warn-findings">
+      <div><b>Forecast above 90</b><span>Comparing V8's forecast with 90 µg/m³ now edges past "the last 24 hours were Poor" in winter (F1 0.819 vs 0.812; V7's was 0.807), but not in spring–monsoon (0.463 vs 0.483).</span></div>
+      <div><b>Classifier, both seasons</b><span>Re-trained with V8's clues (3 forests), it beats "same as now" reliably in both seasons: winter F1 0.823 vs 0.812 (95% range of the gain +0.006 to +0.015; V7: 0.820), spring–monsoon 0.511 vs 0.483 (+0.013 to +0.043; V7's 0.494 was not a proven gain). Every single forest beats "same as now" now.</span></div>
+      <div><b>Delhi, day by day</b><span>The dashboard's 8 am forecast for Delhi misses by 16.8 µg/m³ on average against 19.1 for "same as now" (V7: 18.8); 89% of days fall inside the 90% range, and 92 of 105 warnings fell on a Poor day.</span></div>
+    </div>
+  </section>
+
+  <section id="v9">
+    <h2>V9 results: the final version, with satellite fires, honest ranges on bad days, decision value and broken stations</h2>
+    <p class="prose">V9 adds four things. Three of them are questions we found no published study answering for Indian air-quality forecasts; the fourth is the fire data that was waiting for a NASA key. Each was run on the real data and measured with a 95% confidence range, and each was decided by a rule fixed before the test months were looked at.</p>
+
+    <h3 style="margin-top:18px">1 · Satellite fires</h3>
+    <p class="prose">NASA's FIRMS service lists every fire a satellite sees: 1.64 million detections over India and its neighbours from January 2025 to September 2026 (VIIRS on Suomi-NPP; on the 46 days that satellite had no data, its twin NOAA-20, whose daily counts match it to a correlation of 0.985). For every station and hour the model gets six fire clues: fire power within 100 km and 100–500 km, and fire power weighted by how directly <b>upwind</b> it was, over the last 24 and 72 hours, each usable only 3 hours after the satellite passed (when a live forecaster would have it). Delhi's upwind fire power peaks in April–May (wheat stubble) and October–November (paddy stubble), as it should.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Step</th><th class="num">Winter</th><th class="num">Spring–monsoon</th></tr></thead>
+      <tbody>
+        <tr><td>Learning months only (test untouched): V8 recipe → + fire, vs simple guess</td><td class="num">+10.8% → <b>+11.5%</b></td><td class="num">+12.4% → <b>+12.5%</b></td></tr>
+        <tr><td>Rule fixed beforehand: adopt if the average gain is at least +0.2 points and neither season loses more than 0.1</td><td class="num" colspan="2">+0.66 and +0.11 points → <b>adopted</b></td></tr>
+        <tr><td>On the tests, 3 forests: average miss V8 → V9</td><td class="num">13.96 → <b>13.93</b></td><td class="num">6.950 → 6.957</td></tr>
+        <tr><td>vs simple guess, V8 → V9</td><td class="num">+8.79% → <b>+9.00%</b></td><td class="num">+13.10% → +13.01%</td></tr>
+        <tr><td>Fire step's gain (95% range, 1,000 resampled sets of days)</td><td class="num">+0.21 points (−0.44 to +0.83)</td><td class="num bad">−0.09 points (−0.17 to −0.01)</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:8px">The three single forests: winter +8.69, +8.78, +8.43%; spring–monsoon +12.85, +12.89, +12.93%. On average, fire did not improve the tests: not reliably in winter, and a tiny but reliable cost in spring–monsoon (0.007 µg/m³ on the average miss). The rule had already adopted fire, and we kept that decision rather than choosing by the test results; the next table shows where it does pay off.</p>
+    <div class="findings">
+      <div><b>−0.68 µg/m³</b><span>Winter hours with heavy fire smoke upwind (over 1,000 MW of upwind fire power in the last 24 hours, 12% of winter hours): the average miss falls from 17.43 to 16.75 (95% range of the fall 0.40 to 1.00), worth +4.0 skill points on those hours.</span></div>
+      <div><b>November</b><span>North-west India (Punjab, Haryana, Delhi NCR) in November 2025, the peak of paddy-stubble burning: the miss falls by 0.78 µg/m³ (95% range 0.02 to 1.41).</span></div>
+      <div><b>Nothing elsewhere</b><span>Away from heavy upwind smoke, and in spring–monsoon even during April–May wheat burning, the fire clues add nothing (spring dust and the monsoon dominate).</span></div>
+    </div>
+    <h3 style="margin-top:28px">2 · Ranges that stay honest on dangerous days</h3>
+    <p class="prose">The 90% ranges held the truth 90% of the time on average, but that average hid the hours that matter. In spring–monsoon they held only <b>48%</b> of the hours that turned out Very Poor or worse (24-hour PM2.5 above 120) and <b>7%</b> of the Severe ones (above 250), and 36 stations' ranges held less than 80% of their hours. Four ways of building the ranges were compared, each re-calibrated every day exactly like the old one; the choice was made on the last learning months by a rule fixed beforehand (most coverage of Very Poor-or-worse hours, average coverage 88–92%, at most 25% wider).</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Ranges built from the recent misses of…</th><th class="num">Winter: Very Poor+ held</th><th class="num">Winter: width</th><th class="num">Spring–monsoon: Very Poor+ held</th><th class="num">Spring–monsoon: width</th></tr></thead>
+      <tbody>
+        <tr><td>V8's ranges: the station's group, 90% level</td><td class="num">86.1%</td><td class="num">51</td><td class="num bad">47.8%</td><td class="num">25</td></tr>
+        <tr><td>the station's group</td><td class="num">88.4%</td><td class="num">56</td><td class="num bad">49.4%</td><td class="num">27</td></tr>
+        <tr><td>forecasts in the same AQI band</td><td class="num">85.6%</td><td class="num">53</td><td class="num bad">41.2%</td><td class="num">26</td></tr>
+        <tr><td>forecasts with a similar Poor-day chance (classifier)</td><td class="num">87.1%</td><td class="num">56</td><td class="num bad">47.0%</td><td class="num">26</td></tr>
+        <tr><td><b>the station itself, last 28 days (V9)</b></td><td class="num best">91.0%</td><td class="num">60</td><td class="num best">59.2%</td><td class="num">25</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:8px">Widths are typical, in µg/m³. Every row except the first had its level set on the learning months so that it held at least 90% there (a nominal 90–94%). That step was added after a first look at the test, because each station's own range ran a little narrow on the learning months (a month of one station's misses is a small sample); the results without it are kept in the result file and point the same way. Grouping by forecast level or by Poor-day chance gave no improvement.</p>
+    <div class="findings">
+      <div><b>+11.4 points</b><span>More of spring–monsoon's Very Poor-or-worse hours inside the range than with V8's ranges (95% range +9.8 to +13.3), at the same width. Winter: +5.0 points (+4.0 to +6.3), with ranges 17% wider.</span></div>
+      <div><b>36 → 4</b><span>Stations whose range holds less than 80% of hours, spring–monsoon (winter: 31 → 0). On the dashboard's city charts, cities below 80% fell from 12 to 1.</span></div>
+      <div><b>Still a limit</b><span>Spring–monsoon's worst hours are sudden spikes (mostly Gurugram, Faridabad and Delhi in the dust season): 83% of them were forecast below the Very Poor line the day before, half of them as Moderate or better, so no range built from what is known then catches them all. Severe hours: 22% held (was 7%).</span></div>
+    </div>
+
+    <h3 style="margin-top:28px">3 · Is a warning worth acting on?</h3>
+    <p class="prose">Delhi's emergency plan (GRAP) and similar city plans act when bad air is forecast: advisories, construction bans, school closures. Each action has a cost, and each bad day met unprepared has a loss. Weather forecasters judge forecasts by the share of the possible savings they deliver for a given cost-to-loss ratio (1 = perfect, 0 = no better than always or never acting, below 0 = worse than that). A yes/no forecast fits one trade-off only; a forecast that gives a <i>chance</i> serves every user: act when the chance is at least your cost-to-loss ratio.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Poor-day forecast (share of possible savings)</th><th class="num">Winter: cheap action (0.05)</th><th class="num">Winter: medium (0.2)</th><th class="num">Winter: costly (0.5)</th><th class="num">Spring–monsoon: cheap</th><th class="num">medium</th><th class="num">costly</th></tr></thead>
+      <tbody>
+        <tr><td>"The last 24 hours were Poor"</td><td class="num bad">−0.27</td><td class="num">0.68</td><td class="num">0.62</td><td class="num">0.46</td><td class="num">0.35</td><td class="num bad">−0.05</td></tr>
+        <tr><td>Forecast above 90</td><td class="num bad">−0.53</td><td class="num">0.65</td><td class="num best">0.66</td><td class="num">0.35</td><td class="num">0.31</td><td class="num best">0.16</td></tr>
+        <tr><td><b>Classifier's chance, re-calibrated daily (V9)</b></td><td class="num best">0.55</td><td class="num best">0.75</td><td class="num">0.65</td><td class="num best">0.69</td><td class="num best">0.42</td><td class="num">0.14</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:8px">Every station, every hour of the tests. Against "the last 24 hours were Poor" the chance forecast is reliably better at every cost-to-loss ratio tested (0.05 to 0.7) in both seasons, and also when judged city by city and day by day as GRAP would. Against "forecast above 90" it is reliably better for cheap and medium actions; for costly actions the yes/no forecast is as good or slightly better (winter 0.66 vs 0.65).</p>
+    <div class="findings">
+      <div><b>Worse than nothing</b><span>For a cheap action in winter, both yes/no forecasts lose money compared with simply always acting (−0.27 and −0.53): they miss Poor days that a cheap action should never miss. The chance forecast recovers 0.55 of the possible savings.</span></div>
+      <div><b>16 of 16</b><span>Delhi's Severe winter days (city average above 250): acting whenever the ranges gave at least a 20% chance of Severe would have caught all 16 (with 28 false alarms); the forecast compared with 250 caught 2, "same as now" 7.</span></div>
+      <div><b>Re-calibration</b><span>In winter the classifier's raw chances were too timid (a 65% chance came true 86% of the time); re-calibrating every day from the last two weeks fixed this. In spring–monsoon they were already right.</span></div>
+    </div>
+    <h3 style="margin-top:28px">4 · When a station goes offline</h3>
+    <p class="prose">In the real data <b>18.4%</b> of station-hours are missing: power cuts, maintenance, broken links. While a station is silent, its own recent readings and its last 24-hour average are unknown. We blanked them on purpose (each station "offline" for a week every two weeks, so every test hour is scored at some point 1 to 168 hours into an outage) and compared what a forecaster could do.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Offline for</th><th>Test</th><th class="num">Last known 24-h average</th><th class="num">Final model as is</th><th class="num">Outage-aware model</th><th class="num">No outage</th></tr></thead>
+      <tbody>
+        <tr><td>1–6 hours</td><td>winter</td><td class="num">16.7</td><td class="num">24.9</td><td class="num">17.2</td><td class="num">14.0</td></tr>
+        <tr><td>7–24 hours</td><td>winter</td><td class="num">20.0</td><td class="num">32.0</td><td class="num best">19.0</td><td class="num">14.2</td></tr>
+        <tr><td>1–3 days</td><td>winter</td><td class="num">23.0</td><td class="num bad">122.3</td><td class="num best">21.9</td><td class="num">14.0</td></tr>
+        <tr><td>3–7 days</td><td>winter</td><td class="num">24.6</td><td class="num bad">107.7</td><td class="num">25.5</td><td class="num">13.9</td></tr>
+        <tr><td>1–6 hours</td><td>spring–monsoon</td><td class="num">8.6</td><td class="num">9.1</td><td class="num best">7.8</td><td class="num">7.0</td></tr>
+        <tr><td>7–24 hours</td><td>spring–monsoon</td><td class="num">9.8</td><td class="num">12.4</td><td class="num best">9.1</td><td class="num">7.0</td></tr>
+        <tr><td>1–3 days</td><td>spring–monsoon</td><td class="num">11.6</td><td class="num bad">43.7</td><td class="num best">10.5</td><td class="num">7.0</td></tr>
+        <tr><td>3–7 days</td><td>spring–monsoon</td><td class="num">13.0</td><td class="num bad">40.6</td><td class="num best">11.5</td><td class="num">6.9</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:8px">Average miss in µg/m³ for the next-24-hour average. Single forests. Green = reliably better than the last known average (95% range below zero). "Neighbours × the station's usual ratio to them" was tried too and was worse than the last known average in every case (14–30).</p>
+    <div class="findings">
+      <div><b>Collapse</b><span>Fed a silent station's blanks, the final model breaks: after a day offline its miss jumps to 108–122 µg/m³ in winter and 41–44 in spring–monsoon, 3 to 5 times worse than simply reusing the last known average. Any live use must detect outages.</span></div>
+      <div><b>7–11% better</b><span>An outage-aware model (the same forest, also trained on simulated outages and told how long the station has been silent) fixes the collapse and beats the last known average at every outage length in spring–monsoon, and from 7 hours to 3 days in winter. In normal operation it costs almost nothing (winter 14.02 vs 13.98).</span></div>
+      <div><b>One week</b><span>At exactly 7 days offline both models break again (the station's 7-day average disappears too). Practical rule: the outage-aware model for up to about 6 days, then the last known average.</span></div>
+    </div>
+    <h3 style="margin-top:28px">5 · A stronger standard model: LightGBM</h3>
+    <p class="prose">Reviewers expect a well-tuned standard model, not only "same as now". LightGBM (gradient-boosted trees) got the same clues and the same target, with its settings chosen on the learning months only.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Model</th><th class="num">Winter: avg miss</th><th class="num">Winter: vs simple guess</th><th class="num">Spring–monsoon: avg miss</th><th class="num">Spring–monsoon: vs simple guess</th></tr></thead>
+      <tbody>
+        <tr><td>V9 forests (3 averaged)</td><td class="num">13.93</td><td class="num">+9.0%</td><td class="num">6.96</td><td class="num">+13.0%</td></tr>
+        <tr><td><b>LightGBM, tuned on the learning months</b></td><td class="num best">13.81</td><td class="num best">+9.8%</td><td class="num best">6.77</td><td class="num best">+15.3%</td></tr>
+      </tbody>
+    </table></div>
+    <div class="findings">
+      <div><b>+2.3 points</b><span>LightGBM's lead in spring–monsoon (95% range +1.8 to +2.9): reliable. In winter +0.8 (−0.3 to +2.0): not reliable. It would also have won on the learning months, so it is the better forecaster.</span></div>
+      <div><b>Same lessons</b><span>Repeated around LightGBM's forecasts, per-station ranges again keep far more dangerous hours inside (spring–monsoon 47% → 60%, under-covered stations 32 → 3), and its yes/no "above 90" rule again loses money for cheap winter actions (−0.48).</span></div>
+      <div><b>Next version</b><span>The product still uses the V9 forests: switching the model, its ranges and every page in the same night was too risky. V10 should switch to LightGBM.</span></div>
+    </div>
+    <p class="prose" style="margin-top:12px"><b>Outages, with LightGBM:</b> fed a silent station's blanks, LightGBM does not collapse (it treats missing clues as missing rather than as a code number), but it is still worse than reusing the last known average in 6 of 8 outage lengths, by up to 23%. Its outage-aware version beats the last known average at every outage length in both seasons, by 6–15%. So the forest's collapse came from how it saw missing clues; the general lesson is that a model must be trained for outages.</p>
+
+    <h3 style="margin-top:28px">Also measured in V9</h3>
+    <div class="scroll"><table>
+      <thead><tr><th></th><th class="num">Winter: V8</th><th class="num">Winter: V9</th><th class="num">Spring–monsoon: V8</th><th class="num">Spring–monsoon: V9</th></tr></thead>
+      <tbody>
+        <tr><td>Poor-day classifier F1 (vs "same as now" 0.812 / 0.483)</td><td class="num">0.823</td><td class="num">0.822</td><td class="num">0.511</td><td class="num">0.509</td></tr>
+        <tr><td>Value 24 hours ahead: vs simple guess (single forest)</td><td class="num best">+3.3%</td><td class="num">+2.3%</td><td class="num best">+14.9%</td><td class="num">+14.7%</td></tr>
+        <tr><td>Value 1 hour ahead: vs simple guess (single forest)</td><td class="num best">+7.5%</td><td class="num bad">+4.3%</td><td class="num">+7.0%</td><td class="num">+6.9%</td></tr>
+        <tr><td>Delhi's daily chart: average miss (simple guess 19.1)</td><td class="num best">16.8</td><td class="num">17.0</td><td class="num"></td><td class="num"></td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:8px">At the other two horizons the fire clues made things worse, clearly 1 hour ahead in winter; a likely reason is that the forest learned what strong upwind fire means from the April–May burning season, which differs from the winter one. For 1-hour and 24-hour forecasts, V8's clues remain the better choice. The warnings stay reliably better than "same as now" in both seasons (95% ranges of the gain +0.005 to +0.015 and +0.011 to +0.042).</p>
+  </section>
+
+  <section id="v10">
+    <h2>V10 results: LightGBM, and a test on data that did not exist before</h2>
+    <p class="prose">V9 showed that LightGBM (gradient-boosted trees) forecasts better than our Random Forests. V10 switches to it, chooses its recipe on the learning months by the same kind of rule fixed beforehand, rebuilds everything around it, and then does what no earlier version could: a test on air-quality data recorded <b>after</b> every earlier version was built (22 Sep – 17 Oct 2026), with the recipe frozen and the test plan written down before a single fresh forecast was made.</p>
+
+    <h3 style="margin-top:18px">1 · Choosing the recipe (learning months only)</h3>
+    <p class="prose">Eight changes were tried one at a time, each on top of what was kept before. Rule fixed beforehand: keep a change if it raises the skill on the learning months by at least 0.2 points on average, and neither season loses more than 0.1.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Change tried</th><th class="num">Winter</th><th class="num">Spring–monsoon</th><th>Kept?</th></tr></thead>
+      <tbody>
+        <tr><td>The station's own identity as a clue</td><td class="num bad">−0.84</td><td class="num bad">−1.05</td><td>no</td></tr>
+        <tr><td><b>Leave out the 6 satellite-fire clues</b></td><td class="num">+0.08</td><td class="num best">+1.10</td><td><b>yes</b></td></tr>
+        <tr><td>Smaller learning steps (0.03)</td><td class="num">−0.08</td><td class="num">+0.31</td><td>no</td></tr>
+        <tr><td>Smaller leaves (20 readings)</td><td class="num">−0.28</td><td class="num">+0.01</td><td>no</td></tr>
+        <tr><td>Fewer clues per tree (60%)</td><td class="num bad">−0.54</td><td class="num">−0.08</td><td>no</td></tr>
+        <tr><td>Shrink leaf values (L2 = 10)</td><td class="num">+0.03</td><td class="num">−0.11</td><td>no</td></tr>
+        <tr><td>Also learn from Oct 2020 – Oct 2022 (two older winters)</td><td class="num best">+5.89</td><td class="num bad">−1.23</td><td>no</td></tr>
+        <tr><td>Average of 3 models</td><td class="num">−0.19</td><td class="num">+0.31</td><td>no</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:8px">Skill points on the learning months, against the V9 LightGBM recipe. The older years needed new downloads: ERA5 weather for the 164 grid cells of stations reporting then and 2.3 million more NASA fire detections, joined by Spark into 1.34 million more station-hours. They helped a lot before the winter test (the months Sep–Oct, which the 2025 learning months lacked) but hurt before spring–monsoon, so the rule rejected them; they are measured below as an exploratory extra.</p>
+    <div class="findings">
+      <div><b>Fire clues dropped</b><span>LightGBM did better without them. With V9's finding (no reliable average gain), the likely reason is that a flexible model uses fire power as a stand-in for the time of year rather than for smoke.</span></div>
+      <div><b>Simple wins</b><span>The final recipe is V9's LightGBM settings on V8's clues: weather, neighbours, upwind neighbours and the multi-day trend. Its settings per season (loss, leaves, rounds) are chosen on the learning months.</span></div>
+    </div>
+
+    <h3 style="margin-top:28px">2 · On the two tests used since V7</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Forecast</th><th class="num">Winter: V9 forests</th><th class="num">Winter: V10</th><th class="num">Spring–monsoon: V9 forests</th><th class="num">Spring–monsoon: V10</th></tr></thead>
+      <tbody>
+        <tr><td>Next-24-hour average: average miss</td><td class="num">13.93</td><td class="num best">13.74</td><td class="num">6.96</td><td class="num best">6.76</td></tr>
+        <tr><td>Next-24-hour average: vs "same as the last 24 hours"</td><td class="num">+9.0%</td><td class="num best">+10.2%</td><td class="num">+13.0%</td><td class="num best">+15.5%</td></tr>
+        <tr><td>24 hours ahead: vs "same as now"</td><td class="num">+3.3%</td><td class="num best">+6.8%</td><td class="num">+14.9%</td><td class="num best">+16.3%</td></tr>
+        <tr><td>1 hour ahead: vs "same as now"</td><td class="num">+7.5%</td><td class="num best">+13.6%</td><td class="num">+7.0%</td><td class="num best">+11.5%</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:8px">Identical test hours. For 24 h and 1 h the V9 column is the best forest of any clue set (V8's clues). At both of those horizons the learning months again preferred the clues without fire. V10's lead over the V9 forests on the next-24-hour average: spring–monsoon +2.5 points (95% range +1.9 to +3.1, reliable), winter +1.3 (−0.2 to +2.7, not proven on its own). All V10 numbers on this page include the 24-hour gap added after the November 2026 audit.</p>
+
+    <h3 style="margin-top:28px">3 · The fresh test: 22 Sep – 17 Oct 2026</h3>
+    <p class="prose">The OpenAQ archive now holds data after our main download's last day (21 Sep 2026). We downloaded it (501 OpenAQ ids, 476 stations with readings, plus weather and fires), cleaned it with the same rules, keeping the faulty-station list exactly as it was, and built the same clues with the same code. On the days both versions of the data cover, 436 of 440 stations match exactly; the other 4 are monitors listed under two OpenAQ ids, where the cleaning kept one of two same-time readings without a fixed order (the rule now averages them). The recipe and the test plan were written down first, then each forecaster learned from everything up to 20 Sep (a 24-hour gap before the test, added after the November 2026 audit; first scored without it: +17.0%) and was scored on 180,366 new station-hours.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Forecaster (next-24-hour average)</th><th class="num">Average miss</th><th class="num">vs "same as the last 24 hours"</th><th class="num">R²</th></tr></thead>
+      <tbody>
+        <tr><td>"Same as the last 24 hours"</td><td class="num">8.53</td><td class="num">—</td><td class="num"></td></tr>
+        <tr><td>V9 product: 3 Random Forests with fire clues</td><td class="num">7.53</td><td class="num">+11.7%</td><td class="num">0.681</td></tr>
+        <tr><td>V9's LightGBM baseline (with fire clues)</td><td class="num">7.11</td><td class="num">+16.6%</td><td class="num">0.717</td></tr>
+        <tr><td><b>V10 (frozen recipe)</b></td><td class="num best">7.07</td><td class="num best">+17.1%</td><td class="num best">0.722</td></tr>
+      </tbody>
+    </table></div>
+    <div class="findings">
+      <div><b>+17.1%</b><span>V10 against "same as the last 24 hours" on data no version had seen (95% range +13.7 to +20.1%, 24 days; as first scored before the audit fix, +17.0%). The plan's success condition, a range above zero, is met. 24 hours ahead: +12.1% (+9.7 to +14.1); 1 hour ahead: +12.9% (+12.2 to +13.6).</span></div>
+      <div><b>+5.4 points</b><span>V10's lead over the V9 product (95% range +3.7 to +7.3): reliable. Against V9's LightGBM baseline +0.5 (−0.3 to +1.4): dropping the fire clues cost nothing.</span></div>
+      <div><b>Ranges hold</b><span>Per-station ranges held 71.3% of the fresh Very Poor-or-worse hours against 58.4% for station-group ranges (+13.0 points, 95% range +6.7 to +20.2), at 91% overall and only 4% wider; stations below 80%: 7 → 0.</span></div>
+    </div>
+    <div class="scroll" style="margin-top:14px"><table>
+      <thead><tr><th>Also on the fresh data</th><th class="num">Result</th><th class="num">95% range</th></tr></thead>
+      <tbody>
+        <tr><td>Poor-day classifier F1 vs "same as now" (0.367 vs 0.328)</td><td class="num">+0.039</td><td class="num">−0.044 to +0.144 (not proven)</td></tr>
+        <tr><td>Value of the warning's chance vs "same as now": cheap action (0.05)</td><td class="num best">+0.35</td><td class="num">+0.20 to +0.46</td></tr>
+        <tr><td>… medium action (0.2)</td><td class="num">+0.05</td><td class="num">−0.11 to +0.17 (not proven)</td></tr>
+        <tr><td>… costly action (0.5)</td><td class="num">+0.22</td><td class="num">−0.06 to +0.69 (not proven)</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted" style="margin-top:8px">Only 1.8% of the fresh station-hours were Poor (early October, before the worst smog; Delhi had no Poor day in this window), so the warning results are thin and stated as such. The window is about 25 days of one season; it says nothing new about winter or the monsoon.</p>
+    <h3 style="margin-top:28px">Exploratory: what the rejected older years would have done</h3>
+    <p class="prose">The rule turned down learning also from Oct 2020 – Oct 2022, because it hurt before the spring–monsoon test. We measured it anyway, labelled as exploratory and added to the fresh-test plan before any fresh forecast existed. V10 itself was not changed after seeing these results.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>vs "same as the last 24 hours"</th><th class="num">Winter</th><th class="num">Spring–monsoon</th><th class="num">Fresh test</th></tr></thead>
+      <tbody>
+        <tr><td>V10 (frozen recipe)</td><td class="num">+10.2%</td><td class="num">+15.5%</td><td class="num">+17.1%</td></tr>
+        <tr><td>V10 + the 2020–22 data</td><td class="num best">+13.5%</td><td class="num">+15.7%</td><td class="num">+18.1%</td></tr>
+        <tr><td>Difference (95% range)</td><td class="num">+3.3 (+1.9 to +4.7)</td><td class="num">+0.1 (−0.1 to +0.4, not proven)</td><td class="num">+1.0 (−0.04 to +2.0, not proven)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="findings">
+      <div><b>A cautious rule</b><span>The older years help reliably in the winter the 2025 learning months lacked, and only slightly (not proven) on the other two tests. Rerun after the November 2026 audit fix, the same rule would have kept the fire clues; that recipe scored 0.4 to 0.7 points below V10 on all three tests, so V10 was left as frozen. The learning months before spring–monsoon (Jan–Feb 2026) pointed the other way, so the rule, built to avoid harm in either season, rejected them. That is the price of deciding before looking; the next version should adopt them through the same kind of rule.</span></div>
+    </div>
+
+    <h3 style="margin-top:28px">4 · Everything else, rebuilt around V10</h3>
+    <div class="scroll"><table>
+      <thead><tr><th></th><th class="num">Winter: V9</th><th class="num">Winter: V10</th><th class="num">Spring–monsoon: V9</th><th class="num">Spring–monsoon: V10</th></tr></thead>
+      <tbody>
+        <tr><td>Poor-day classifier F1 (vs "same as now" 0.812 / 0.483)</td><td class="num best">0.822</td><td class="num">0.819</td><td class="num">0.509</td><td class="num best">0.517</td></tr>
+        <tr><td>Classifier's chances: Brier score (lower = more trustworthy)</td><td class="num">0.072</td><td class="num best">0.064</td><td class="num">0.0174</td><td class="num best">0.0172</td></tr>
+        <tr><td>Per-station ranges: Very Poor+ hours held</td><td class="num">91.0%</td><td class="num best">91.2%</td><td class="num best">59.2%</td><td class="num">58.5%</td></tr>
+        <tr><td>Per-station ranges: stations below 80%</td><td class="num">0</td><td class="num">0</td><td class="num">4</td><td class="num best">2</td></tr>
+        <tr><td>Value of the re-calibrated chance: cheap / medium / costly action</td><td class="num">0.55 / 0.75 / 0.65</td><td class="num best">0.55 / 0.76 / 0.66</td><td class="num">0.69 / 0.42 / 0.14</td><td class="num best">0.71 / 0.43 / 0.16</td></tr>
+      </tbody>
+    </table></div>
+    <div class="findings">
+      <div><b>Warnings: a wash</b><span>V10's classifier is slightly worse at yes/no warnings in winter (F1 −0.003; reliably, 95% range −0.005 to −0.001) and slightly better in spring–monsoon (not proven). Its chances are better calibrated in winter, so the decision value, which uses the chance, is equal or a little higher everywhere.</span></div>
+      <div><b>Ranges: same lesson</b><span>Around V10's forecasts the rule again picks per-station ranges: spring–monsoon Very Poor+ held 45.9% → 58.5% (+12.6 points, +10.2 to +15.7) at the same width, under-covered stations 32 → 2.</span></div>
+      <div><b>Delhi's 16 Severe days</b><span>A 20% trigger still catches all 16 (28 false alarms). V10's forecast compared with 250 now catches 8 (V9: 2).</span></div>
+    </div>
+    <h3 style="margin-top:28px">Which clues does LightGBM use?</h3>
+    <p class="prose">The clue groups were added one at a time again, now with LightGBM (each step tuned on the learning months), with 95% ranges from 1,000 resampled sets of days.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Adding</th><th class="num">Winter: V9 forests</th><th class="num">Winter: LightGBM</th><th class="num">Spring–monsoon: V9 forests</th><th class="num">Spring–monsoon: LightGBM</th></tr></thead>
+      <tbody>
+        <tr><td>Weather</td><td class="num best">+1.77</td><td class="num">+0.86 (−0.18 to +1.90)</td><td class="num best">+0.41</td><td class="num best">+1.06 (+0.69 to +1.42)</td></tr>
+        <tr><td>Nearby stations (by distance)</td><td class="num">+0.11</td><td class="num">+0.27 (−0.08 to +0.62)</td><td class="num">−0.01</td><td class="num">+0.15 (−0.00 to +0.31)</td></tr>
+        <tr><td>Upwind stations</td><td class="num best">+0.41</td><td class="num">+0.09 (−0.22 to +0.42)</td><td class="num">−0.02</td><td class="num">−0.01 (−0.14 to +0.12)</td></tr>
+        <tr><td>Multi-day trend</td><td class="num best">+3.54</td><td class="num best">+4.02 (+2.46 to +5.64)</td><td class="num best">+2.52</td><td class="num best">+2.76 (+2.14 to +3.41)</td></tr>
+        <tr><td>Satellite fires</td><td class="num">+0.21</td><td class="num">−0.44 (−1.17 to +0.33)</td><td class="num bad">−0.09</td><td class="num bad">−0.47 (−0.85 to −0.10)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="findings">
+      <div><b>Trend: always</b><span>The multi-day trend is the one clue group that helps reliably with both models in both seasons.</span></div>
+      <div><b>Which neighbours</b><span>For the forests, upwind stations helped in winter. For LightGBM, once the trend is in, neighbours add little and nothing reliable (before the November 2026 audit fix nearby stations in winter and upwind stations in spring–monsoon looked useful; a one-day change to the training data erased that). So "upwind helps in winter" holds for the forests, not as a general law.</span></div>
+      <div><b>Fire: no</b><span>Fire clues do not help LightGBM in either season (in spring–monsoon they reliably hurt a little), which is why V10 leaves them out.</span></div>
+    </div>
+    <p class="prose" style="margin-top:12px"><b>Outages</b> were already studied with LightGBM in V9 (with fire clues): fed a silent station's blanks it does not collapse but is worse than the last known average in 6 of 8 outage lengths; trained for outages it beats it at every length up to a week. The dashboard's city charts now come from V10: across 248 cities the 8 am forecast misses by 8.55 µg/m³ on average (V9 8.61, "same as now" 9.52).</p>
+    <p class="prose" style="margin-top:14px"><a href="index.html">Open the interactive dashboard (India Air Quality Atlas)</a>, which includes a day-by-day "forecast vs what happened" chart for each city, now from the V10 model and its per-station ranges.</p>
+  </section>
+
+  <section>
+    <h2>Progress log</h2>
+    <p class="prose muted">What has actually been done so far, in order.</p>
+    <ol class="log" id="log"></ol>
+  </section>
+
+  <section>
+    <h2>Numbers compared</h2>
+    <p class="prose muted">Prediction scores are for PM2.5 <b>24 hours ahead</b>, measured on Mar – Sep 2026, a period the model never saw while learning. V7 to V10 are scored on every hour, including hours with missing clues that earlier versions skipped, so their average miss is higher (harder hours); their skill on those same hours is the fair comparison. The 1-hour-ahead scores are in each version's details. The best value in each column is highlighted in green. V3 needs every clue to be present, so its test rows are a slightly smaller set than V2's. "Skill" (how much a model beats the simple guess on its own test rows) is the fairest way to compare them.</p>
+    <div class="scroll"><table id="cmp"></table></div>
+  </section>
+
+  <section>
+    <h2>Charts</h2>
+    <div class="charts">
+      <div class="chart"><h3>Prediction error (MAE)</h3><div class="sub">µg/m³, lower is better. Dashed line = "same as now" guess.</div><div id="c-mae"></div></div>
+      <div class="chart"><h3>How much is explained (R²)</h3><div class="sub">0 to 1, higher is better</div><div id="c-r2"></div></div>
+      <div class="chart"><h3>Spark vs single machine</h3><div class="sub">Seconds to finish the same job, by share of data used</div><div id="c-speed"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What the numbers mean</h2>
+    <dl class="defs">
+      <div><dt>Rows kept</dt><dd>Readings left after cleaning removed broken ones.</dd></div>
+      <div><dt>MAE</dt><dd>Average miss, in µg/m³. Lower is better.</dd></div>
+      <div><dt>RMSE</dt><dd>Like MAE, but big misses count extra. Lower is better.</dd></div>
+      <div><dt>R²</dt><dd>Share of the ups and downs explained, 0 to 1. Higher is better.</dd></div>
+      <div><dt>Skill</dt><dd>How much smaller the error is than the "same as now" guess. Above 0% means the model beats it.</dd></div>
+      <div><dt>Silhouette</dt><dd>How clearly the K-Means groups are separated, -1 to 1.</dd></div>
+      <div><dt>Flagged</dt><dd>Share of readings marked as unusual.</dd></div>
+      <div><dt>Speed-up</dt><dd>Times faster Spark is than pandas on the full data.</dd></div>
+    </dl>
+  </section>
+
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+/* ---- The data. Each new version is added here with its measured numbers. null = not measured yet. ---- */
+const UPDATED = "21 Oct 2026";
+const BASELINE_MAE = 12.677; // MAE of the "same as now" guess, 24 h ahead, test period
+const VERSIONS = [
+  { id:"V1", status:"done", title:"Data foundation",
+    what:"Downloaded all Indian government-station readings for Jan 2020 – Oct 2022 and Feb 2025 – Sep 2026, stored them in HDFS, cleaned them with Spark's 7 rules, built the station-by-hour table, and explored it with Spark SQL.",
+    summary:"221.7 million raw readings became 7.6 million clean station-hours from all 536 stations in 287 cities.",
+    details:"v1",
+    m:{ rows:221748209, kept:7615109, stations:536, mae:null, rmse:null, r2:null, skill:null, sil:null, flagged:null, speedup:null } },
+  { id:"V2", status:"done", title:"First predictions",
+    what:"Measured the simple \"same as now\" guess, then trained a Linear Regression on basic clues (the last 3 hours, the same hour yesterday, hour of day, month, weekend). Learned from Feb 2025 – Feb 2026, tested on Mar – Sep 2026.",
+    summary:"24 hours ahead, Linear Regression beats the simple guess. 1 hour ahead it doesn't (on average miss).",
+    details:"v2",
+    m:{ rows:null, kept:null, stations:null, mae:11.932, rmse:24.285, r2:0.3107, skill:0.0587, sil:null, flagged:null, speedup:null } },
+  { id:"V3", status:"done", title:"Stronger predictions",
+    what:"Added more clues (24-hour average, maximum and spread, 3-hour change, the other 5 pollutants, temperature, humidity, location) and trained Linear Regression, Random Forest and Gradient-Boosted Trees.",
+    summary:"Random Forest is best at both horizons: 9.0% better than the simple guess at 24 hours and 2.3% better at 1 hour, the first model to beat it there.",
+    details:"v3",
+    m:{ rows:null, kept:null, stations:null, mae:11.700, rmse:23.241, r2:0.3492, skill:0.0899, sil:null, flagged:null, speedup:null } },
+  { id:"V4", status:"done", title:"Station groups and unusual readings",
+    what:"K-Means grouped 449 stations by a 9-number pollution fingerprint. The best 1-hour model's misses were used to flag readings far from what was expected.",
+    summary:"5 station groups that make geographic sense; 0.72% of test hours flagged as unusual.",
+    details:"v4",
+    m:{ rows:null, kept:null, stations:449, mae:null, rmse:null, r2:null, skill:null, sil:0.2706, flagged:0.0072, speedup:null } },
+  { id:"V5", status:"done", title:"Speed test",
+    what:"Ran the same job (raw files → valid PM2.5 → hourly averages → city-by-month averages) with pandas on one core, Spark on 1 core and Spark on 8 cores, using 1%, 10%, 50% and 100% of the data. Each run started fresh.",
+    summary:"On all 221.7 million readings, Spark on 8 cores took 173 s against pandas' 338 s, about 2× faster. With little data, pandas wins.",
+    details:"v5",
+    m:{ rows:221748209, kept:null, stations:null, mae:null, rmse:null, r2:null, skill:null, sil:null, flagged:null, speedup:1.95 } },
+  { id:"V6", status:"done", title:"Cleaner data, better model, dashboard",
+    what:"Fixed station names and merged renamed stations; added cleaning rule 8 for faulty instruments; made \"then vs now\" a fair matched comparison; tested new clues and a log scale for the models; added 13 automated tests, a one-command pipeline and an interactive dashboard.",
+    summary:"Best model: Random Forest on a log scale. It beats the simple guess by 12.4% at 24 hours (V3: 9.0%) and 6.2% at 1 hour (V3: 2.3%). Spark and pandas now agree exactly.",
+    details:"v6",
+    m:{ rows:221748209, kept:7615109, stations:533, mae:10.898, rmse:22.401, r2:0.3282, skill:0.124, sil:0.2773, flagged:0.0062, speedup:2.08 } },
+  { id:"V7", status:"done", title:"Tested on an unseen winter, weather, upwind stations, calibrated ranges",
+    what:"Tested on a winter the model had never seen as well as on spring–monsoon; switched to predicting the change from the last 24 hours; added hourly ERA5 weather, neighbouring and upwind stations; tuned the trees on held-back months; added daily re-calibrated 90% ranges, Poor-day warnings, sensitivity checks, a scaling test, and a forecast-vs-actual chart on the dashboard. Every idea was measured with a 95% confidence range, and the main models are averages of 3 forests so the results don't depend on one lucky run.",
+    summary:"V6's approach lost to the simple guess by 31.6% in the unseen winter. Predicting the change fixed it: the final recipe (V7 clues, predicting the change) now beats the simple guess in every test, season and horizon. 24 hours ahead in spring–monsoon it is 13.6% better (V6: 12.4%, on fewer and easier hours).",
+    details:"v7",
+    m:{ rows:221748209, kept:7615109, stations:533, mae:11.452, rmse:25.200, r2:0.3271, skill:0.1356, sil:null, flagged:null, speedup:null } },
+  { id:"V8", status:"done", title:"Multi-day trend clues",
+    what:"Added clues that look back several days (3- and 7-day averages, the last 24 hours minus the last 7 days, the neighbours' change since yesterday) and tried Gradient-Boosted Trees, choosing on the last learning months with the test untouched. The winner was confirmed on both tests with 3 forests, and the ranges, warnings, other horizons and the dashboard's forecast chart were all rebuilt around it.",
+    summary:"The trend clues add a reliable gain in both seasons: the final model now beats \"same as the last 24 hours\" by 8.8% in the unseen winter (V7: 5.2%) and 13.1% in spring–monsoon (V7: 10.6%). Poor-day warnings now beat \"same as now\" reliably in both seasons. Gradient-Boosted Trees were far worse and were dropped. 24 hours ahead in spring–monsoon it is 14.9% better.",
+    details:"v8",
+    m:{ rows:221748209, kept:7615109, stations:533, mae:11.271, rmse:24.907, r2:0.3427, skill:0.1493, sil:null, flagged:null, speedup:null } },
+  { id:"V9", status:"done", title:"Satellite fires, honest ranges on bad days, decision value, station outages",
+    what:"Added NASA satellite fire clues (decided on the learning months by a rule fixed beforehand); rebuilt the 90% ranges per station so they hold on dangerous days; measured what the warnings are worth to someone who has to act on them (cost-loss value, per station and per city-day, Delhi's GRAP stages); and measured forecasting while a station is offline, with an outage-aware model. A LightGBM baseline and a paper draft were added.",
+    summary:"Fire clues: no reliable gain on average (+9.0% in winter, +13.0% in spring–monsoon, about V8's), but 4% better on winter hours with heavy crop-burning smoke upwind; worse at the 1-hour horizon. Per-station ranges hold 59% of spring–monsoon Very Poor+ hours instead of 48% at the same width. The warning's chance is worth more than \"same as now\" at every action cost. The model collapses when its station goes silent; an outage-aware version fixes that for up to 6 days.",
+    details:"v9",
+    m:{ rows:221748209, kept:7615109, stations:533, mae:11.299, rmse:24.934, r2:0.3413, skill:0.1472, sil:null, flagged:null, speedup:null } },
+  { id:"V10", status:"done", title:"Final: LightGBM, and a test on brand-new data",
+    what:"Switched the forecaster from Random Forests to LightGBM, choosing its recipe on the learning months by a rule fixed beforehand (8 changes tried, including two older winters from 2020–22); rebuilt the warnings, the per-station ranges, the decision value, all three horizons and the dashboard's city charts around it; then downloaded the data recorded after our main download ended (22 Sep – 17 Oct 2026) and tested on it once, with the recipe and the test plan written down beforehand.",
+    summary:"Better at every horizon on both old tests (next-24-hour average: winter +10.2%, spring–monsoon +15.5%; 1 hour ahead nearly twice V9's gain). On the brand-new October data it beats \"same as the last 24 hours\" by 17.1% (95% range 13.7–20.1%) and the V9 product by 5.4 points (reliable; with the 24-hour gap added after the November 2026 audit, first scored 17.0%), and the per-station ranges again hold far more dangerous hours. Fire clues were dropped (better without them). The yes/no Poor-day warnings did not improve.",
+    details:"v10",
+    m:{ rows:221748209, kept:7615109, stations:533, mae:11.091, rmse:24.773, r2:0.3498, skill:0.1629, sil:null, flagged:null, speedup:null } },
+];
+// What has actually been done, in order
+const LOG = [
+  ["Set up", "Installed Python 3.11, PySpark 3.5.9 and the data tools in the project's own environment. Spark test passed on all 8 cores (SQL, Parquet, K-Means, pandas)."],
+  ["Set up", "Started HDFS on this laptop (1 NameNode, 1 DataNode, 16 GB of space available)."],
+  ["Data check", "OpenAQ lists 764 Indian locations. 571 of them are government reference monitors, which are 536 physical stations in 287 cities."],
+  ["Data check", "Found a gap: OpenAQ has no Indian data from Nov 2022 to Jan 2025. Scope changed to 2020–22 plus 2025–26, with your approval."],
+  ["Data check", "Found wrong unit labels in the 2025–26 files (\"ppb\" on values that are really µg/m³, with CO in mg/m³). The cleaning job corrects them."],
+  ["Download", "Downloaded 409,134 daily files (1.33 GB compressed) in 53 minutes and merged them into 1,925 station-year files: 221,748,209 raw readings. Checked complete."],
+  ["HDFS", "Loaded all 1,925 files and the station list into HDFS (1.2 GB)."],
+  ["Code", "Wrote the Spark cleaning job (7 rules) and the Spark SQL exploration job (tables, charts, hotspot map). Both passed a test on a 60-file sample: 7.7 million raw readings became 318,737 clean station-hours in 2.5 minutes."],
+  ["Code", "Wrote the version archiver. Each version becomes a numbered zip in Desktop\\BDA_Project\\Versions with its results inside. Your API key is never included."],
+  ["Problem", "The first full cleaning run was stopped by Claude Code because the laptop ran low on memory. Spark had been given 10 GB of a 16 GB laptop."],
+  ["Fix", "Rebuilt the cleaning job to use 6 GB and to save each stage to HDFS, so a finished stage is never redone. The rerun took 13 minutes with no memory trouble."],
+  ["V1", "Cleaning finished: 7,615,109 station-hours, 536 stations, 287 cities. The Spark SQL exploration finished: city ranking, hotspot map, daily and monthly cycles, then vs now, and which pollutants move together."],
+  ["V1", "Saved V1 as a numbered zip (with its notes and results) in Desktop\\BDA_Project\\Versions."],
+  ["V2", "Trained the baseline and Linear Regression at 1 h and 24 h ahead on 2.1 million examples and tested on 0.86 million. The 24 h model beats the simple guess by 5.9%; the 1 h model doesn't on average miss. Saved the V2 zip."],
+  ["V3", "Trained Linear Regression, Random Forest and Gradient-Boosted Trees with 23 clues (50 minutes in total). Random Forest was best at both horizons. Saved the V3 zip."],
+  ["V4", "K-Means tried 3 to 8 groups and picked 5 (silhouette 0.271). The anomaly detector flagged 4,418 of 613,225 test hours. Saved the V4 zip."],
+  ["V5", "The first speed-test attempt failed on two small bugs (header lines for pandas, encoded file paths for Spark). Fixed and rerun: all 12 runs finished by 3:34 PM. Saved the V5 zip."],
+  ["Fix", "Traced the 0.3% pandas-vs-Spark difference to 3 stations whose names didn't follow the usual pattern, so they had no city (Navi Mumbai, Jorapokhar, Haldia). The city parser now handles them and the pipeline refuses to run if any station lacks a city."],
+  ["Fix", "Found 4 stations recorded under two names at identical coordinates (e.g. \"ITO, Delhi\" and \"ITO, New Delhi\"). They are now merged into one station each: 536 → 533 stations."],
+  ["Fix", "Replaced the \"then vs now\" comparison with a matched one (same station, same calendar month). The typical change is −5.9% (−12.5% leaving out the 2020 lockdown year), not V1's −23%."],
+  ["Tests", "Added 12 automated tests for city parsing, station merging, the range rule, the time-shift logic and the stuck-sensor rule. All pass."],
+  ["Pipeline", "Added run_all.py, which reruns every step in order with one command."],
+  ["Problem", "Three more runs were stopped for low memory. Measured cause: Windows alone uses ~8.7 GB of 16 GB, and Java can quietly use extra memory beyond Spark's limit. Now every job is capped (3–4 GB + 0.5 GB extra), the stuck-sensor step works in 200 small pieces, and training saves after each horizon."],
+  ["Fix", "The dashboard preview named Karwar (a clean coastal town) the worst city at 162 µg/m³. Its typical hour was 21, but 15% of hours read 500+: a faulty instrument. Added cleaning rule 8, which removes PM readings at 7 faulty stations (21,448 PM2.5 hours)."],
+  ["V6", "Tested new clues (7-day average, the station's usual level) and training on a log scale, on identical rows. The new clues didn't help; the log scale did. Final model: Random Forest, log scale, V3's clues."],
+  ["V6", "Re-ran the speed test: pandas and Spark now produce identical results (9,305 city-months each); Spark on 8 cores is 2.1× faster on the full data."],
+  ["Dashboard", "Published the India Air Quality Atlas: an interactive map, rankings for any pollutant, city charts, model accuracy, station groups and unusual readings."],
+  ["V7", "Downloaded hourly ERA5 weather for 247 grid cells covering every station, and built neighbour and upwind-station clues (rings within 100 km and 100–300 km), joined by Spark for 5.5 million station-hours."],
+  ["Problem", "Tested on the unseen winter, V6's approach lost to the simple guess by 31.6%: trees can't predict above anything they learned from."],
+  ["Fix", "Switched to predicting the change from the last 24 hours. The model now beats the simple guess in winter (+5.5%) and spring–monsoon (+10.4%)."],
+  ["V7", "Ran the model ladder on both seasons and 1,000-resample confidence ranges for each step: weather helps in both seasons, upwind stations only in winter, travel-time upwind made winter worse (dropped)."],
+  ["Problem", "Ranges calibrated once missed 90% coverage in spring–monsoon (87.5%), because the calibration months came from another season."],
+  ["Fix", "Re-calibrated the ranges every day from the last two weeks of known results: 90.1% in winter and 89.1% in spring–monsoon, with every station group at 88% or more."],
+  ["V7", "Checked the judgment calls: the faulty-station rule across 75 settings, the unusual-reading thresholds, the stability of the station groups, and scaling on 1–8 cores (one laptop tops out near 2.7×)."],
+  ["V7", "Ran 24-hours-ahead and 1-hour-ahead forecasts on both seasons; the final clues beat the simple guess in every case (+2.7% to +13.6%)."],
+  ["V7", "Tuned the trees on the last two learning months: 100 trees beat 60 slightly in both seasons; deeper trees were worse. On the winter test, though, one 100-tree forest did worse than the 60-tree one."],
+  ["Problem", "That pointed to luck: retraining with a different random seed moved one forest's winter score by up to 1.5 points, more than some gains being claimed."],
+  ["Fix", "Averaged 3 forests (3 random seeds) per model and re-measured every step. Weather and the winter upwind gain held (upwind +0.41 points, range +0.23 to +0.59); the neighbours gain did not and was withdrawn. Final model: the 3-forest average, +5.2% in winter and +10.6% in spring–monsoon."],
+  ["Problem", "Memory stops interrupted training three more times. Added a memory setting to the training script and ran the biggest jobs on 2 cores."],
+  ["Problem", "Poor-day warnings from the forecast only tied the simple guess, and the ranges and warnings were built on a separate model that had not learned from the two most recent months (its winter miss was 16.2, worse than the simple guess's 15.3)."],
+  ["Fix", "Trained a dedicated Poor-day classifier (reliably better than the simple guess in winter) and rebuilt the ranges around the final model (same 90% coverage, narrower in winter)."],
+  ["Dashboard", "Added a day-by-day \"forecast vs what happened\" chart for 248 cities, made the charts readable on phones, and labelled the V2–V6 scores as spring–monsoon only."],
+  ["Fix", "Audit fixes: the pipeline runner now rebuilds the final model itself, the classifier is an average of 3 forests compared with the real final model, the city chart's warnings come from the classifier, and the train/test boundary was measured (no real difference)."],
+  ["V8", "Tried two upgrades on the last learning months only: multi-day trend clues (+11.2% vs +8.6% before the winter test, +12.4% vs +10.7% before spring–monsoon) and Gradient-Boosted Trees (+2.2%, dropped)."],
+  ["Problem", "The Claude Code session closed mid-run and took the storage system (HDFS) with it, stopping one job. HDFS and the job queues are now started outside the session, so they keep running."],
+  ["V8", "Trained the trend model with 3 seeds on both tests: +8.8% in winter and +13.1% in spring–monsoon (V7: +5.2% and +10.6%); all three seeds agree within 0.05 points. The trend step's gain is reliable in both seasons."],
+  ["V8", "Rebuilt the confidence ranges, the daily re-calibrated 90% ranges (same coverage, narrower) and the 24-hour and 1-hour-ahead forecasts around the new model: better than V7 at every horizon."],
+  ["Problem", "The Poor-day classifier re-run was lost three times: the laptop went to sleep twice and later lost power, and each time the job died (once in the middle of writing its file)."],
+  ["Fix", "The classifier now saves each finished forest and resumes from there, writes its files in one step, and a helper keeps the laptop awake while long jobs run. The re-run then finished: a reliable gain over \"same as now\" in both seasons for the first time."],
+  ["V8", "Rebuilt the dashboard's forecast chart (248 cities) and data around V8, re-ran the 18 tests (all pass) and saved the V8 zip."],
+  ["V9", "Searched the research for open questions: the money value of air-quality warnings, ranges on dangerous days, and forecasting through station outages had no published answers for India."],
+  ["V9", "Downloaded 1.84 million NASA satellite fire detections; filled Suomi-NPP's 46 missing days from its twin NOAA-20 (daily counts agree at 0.985) and built six fire clues per station-hour."],
+  ["V9", "Fire passed its rule on the learning months (+0.66 / +0.11 points) and was retrained with 3 seeds; on the tests it gave no reliable average gain, but helps on heavy-smoke winter hours."],
+  ["V9", "Found that the 90% ranges held only 48% of spring–monsoon's Very Poor+ hours. Building each station's range from its own misses raised that to 59% at the same width (36 → 4 stations below 80%)."],
+  ["V9", "Measured the cost-loss value of the warnings: the re-calibrated chance beats \"same as now\" at every action cost; on Delhi's 16 Severe winter days a 20% trigger catches all 16."],
+  ["V9", "Simulated station outages: the final model collapses after a day of blanks; an outage-aware model fixes it for up to 6 days. Real data: 18.4% of station-hours are missing."],
+  ["Fix", "Fixed the handoff zip's key check (it would have stopped detecting keys once .env held two) and the pipeline order (fire data before training; the forecast chart after the new ranges)."],
+  ["V9", "Retrained the warning classifier, the ranges, the dashboard chart and the 1-hour and 24-hour forecasts on V9; added a LightGBM baseline, 3 new tests (21 in all) and a paper draft."],
+  ["V10", "Tried 8 changes to LightGBM on the learning months only, by a rule fixed beforehand. Kept one: leaving out the fire clues (+1.1 points in spring–monsoon). Station identity, slower learning, leaf and sampling settings, and averaging 3 models did not pass."],
+  ["V10", "Downloaded ERA5 weather (164 grid cells) and 2.3 million NASA fire detections for Oct 2020 – Oct 2022 and joined them by Spark into 1.34 million more station-hours. Two older winters helped before the winter test (+5.9 points) but hurt before spring–monsoon (−1.2), so the rule rejected them."],
+  ["V10", "Downloaded the OpenAQ data recorded after our main download (to 17 Oct 2026, 501 ids), plus weather and fires, and rebuilt it with the same rules and code. Check on the overlapping days: 436 of 440 stations identical; the other 4 are monitors listed under two ids."],
+  ["V10", "Wrote the fresh-test plan and froze the recipe (with a fingerprint of the result file) before any fresh forecast existed; rebuilt V9's 3 forests for the same fold so the two products could be compared on equal terms."],
+  ["V10", "Trained V10 on both old tests and all horizons: better than V9 everywhere (next-24-hour average +10.2% / +15.5%; 1 hour ahead +13.6% / +11.5% instead of +7.5% / +7.0%)."],
+  ["V10", "Fresh test, scored once as planned (+17.0%), then once more after the November 2026 audit added a 24-hour gap between learning and test targets: +17.1% against \"same as the last 24 hours\" (95% range 13.7–20.1%), 5.4 points ahead of the V9 product; per-station ranges held 71.3% of the fresh Very Poor+ hours (station-group ranges 58.4%)."],
+  ["V10", "Rebuilt the Poor-day classifier, the per-station ranges, the decision value and the dashboard's city charts around V10; added 4 tests (25 in all) and rewrote the paper around the fresh test."],
+];
+// Seconds per data share, filled in by V5: { share:"10%", spark:.., pandas:.. }
+const SPEED = [
+  { share:"1%", spark:26.5, pandas:3.0 }, { share:"10%", spark:41.6, pandas:37.7 },
+  { share:"50%", spark:104.3, pandas:171.8 }, { share:"100%", spark:173.1, pandas:338.0 },
+];
+
+/* ---- Rendering ---- */
+const COLS = [
+  ["rows","Raw rows","int",null], ["kept","Rows kept","int",null], ["stations","Stations","int",null],
+  ["mae","MAE","f2","min"], ["rmse","RMSE","f2","min"], ["r2","R²","f3","max"], ["skill","Skill","pct","max"],
+  ["sil","Silhouette","f3","max"], ["flagged","Flagged","pct2",null], ["speedup","Speed-up","x","max"],
+];
+const fmt = (v,t) => v==null ? '<span class="dash">—</span>' :
+  t==="int" ? v.toLocaleString("en-IN") : t==="f2" ? v.toFixed(2) : t==="f3" ? v.toFixed(3) :
+  t==="pct" ? (v*100).toFixed(1)+"%" : t==="pct2" ? (v*100).toFixed(2)+"%" : t==="x" ? v.toFixed(1)+"×" : v;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const done = VERSIONS.filter(v => v.status==="done");
+document.getElementById("status").innerHTML =
+  `<span>Versions built: <b>${done.length}</b> of <b>${VERSIONS.length}</b></span>` +
+  `<span>Latest: <b>${done.length ? done[done.length-1].id : "none yet"}</b></span>` +
+  `<span>Last updated: <b>${UPDATED}</b></span>`;
+
+document.getElementById("versions").innerHTML = VERSIONS.map(v => {
+  const bits = [];
+  if (v.m.mae!=null) bits.push(`MAE <b>${fmt(v.m.mae,"f2")}</b>`);
+  if (v.m.r2!=null) bits.push(`R² <b>${fmt(v.m.r2,"f3")}</b>`);
+  if (v.m.skill!=null) bits.push(`beats the simple guess by <b>${fmt(v.m.skill,"pct")}</b>`);
+  if (v.m.kept!=null) bits.push(`<b>${fmt(v.m.kept,"int")}</b> clean rows`);
+  const result = v.status==="done" ? (v.summary ? esc(v.summary) + " " : "") + bits.join(" · ") +
+      (v.details ? ` · <a href="#${v.details}">See the full ${v.id} results</a>` : "")
+    : v.progress ? `<b>Where it stands:</b> ${esc(v.progress)}` : "No results yet.";
+  return `<article class="ver ${v.status}"><div class="vid">${v.id}</div>
+    <div class="head"><h3>${esc(v.title)}</h3><span class="pill ${v.status}">${v.status==="running" ? "in progress" : v.status}</span></div>
+    <p>${esc(v.what)}</p><div class="result">${result}</div></article>`;
+}).join("");
+
+const best = {};
+COLS.forEach(([k,,,dir]) => {
+  if (!dir) return;
+  const vals = VERSIONS.map(v => v.m[k]).filter(x => x!=null);
+  if (vals.length > 1) best[k] = dir==="min" ? Math.min(...vals) : Math.max(...vals);
+});
+document.getElementById("cmp").innerHTML =
+  `<thead><tr><th>Version</th>${COLS.map(c=>`<th class="num">${c[1]}</th>`).join("")}</tr></thead><tbody>` +
+  VERSIONS.map(v => `<tr><td><b>${v.id}</b> <span class="muted">${esc(v.title)}</span></td>` +
+    COLS.map(([k,,t]) => `<td class="num${best[k]!=null && v.m[k]===best[k] ? " best":""}">${fmt(v.m[k],t)}</td>`).join("") + `</tr>`).join("") +
+  `</tbody>`;
+
+function bars(el, key, fmtType, maxFixed, refLine){
+  const pts = VERSIONS.filter(v => v.m[key]!=null);
+  if (!pts.length){ el.innerHTML = '<div class="empty">Appears once a version with this score is built.</div>'; return; }
+  const W=320, H=190, L=36, B=24, T=14, plotH=H-B-T, bw=Math.min(44,(W-L-10)/pts.length*0.6);
+  const max = maxFixed ?? Math.max(...pts.map(p=>p.m[key]), refLine ?? 0) * 1.15;
+  const y = v => T + plotH - v/max*plotH;
+  const step = (W-L-10)/pts.length;
+  let s = `<svg viewBox="0 0 ${W} ${H}"><line x1="${L}" y1="${T+plotH}" x2="${W-6}" y2="${T+plotH}" stroke="var(--line)"/>`;
+  [0,.5,1].forEach(f => s += `<text x="${L-6}" y="${y(max*f)+4}" text-anchor="end">${(max*f).toFixed(max<2?2:0)}</text>`);
+  pts.forEach((p,i) => { const x=L+step*i+(step-bw)/2, v=p.m[key];
+    s += `<rect x="${x}" y="${y(v)}" width="${bw}" height="${T+plotH-y(v)}" rx="3" fill="var(--accent)"/>`+
+         `<text x="${x+bw/2}" y="${y(v)-5}" text-anchor="middle" style="fill:var(--ink)">${fmt(v,fmtType)}</text>`+
+         `<text x="${x+bw/2}" y="${H-6}" text-anchor="middle">${p.id}</text>`; });
+  if (refLine!=null) s += `<line x1="${L}" x2="${W-6}" y1="${y(refLine)}" y2="${y(refLine)}" stroke="var(--haze)" stroke-dasharray="5 4" stroke-width="1.5"/>`;
+  el.innerHTML = s + "</svg>";
+}
+bars(document.getElementById("c-mae"), "mae", "f2", null, BASELINE_MAE);
+bars(document.getElementById("c-r2"), "r2", "f3", 1, null);
+
+(function speed(el){
+  if (!SPEED.length){ el.innerHTML = '<div class="empty">Appears after the speed test (V5).</div>'; return; }
+  const W=320,H=190,L=40,B=24,T=14,plotH=H-B-T, max=Math.max(...SPEED.flatMap(d=>[d.spark,d.pandas]))*1.15;
+  const x = i => L + (W-L-14)*(SPEED.length===1?0.5:i/(SPEED.length-1)), y = v => T+plotH-v/max*plotH;
+  const line = (k,c) => `<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${SPEED.map((d,i)=>x(i)+","+y(d[k])).join(" ")}"/>` +
+    SPEED.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d[k])}" r="3.5" fill="${c}"/>`).join("");
+  let s = `<svg viewBox="0 0 ${W} ${H}"><line x1="${L}" y1="${T+plotH}" x2="${W-6}" y2="${T+plotH}" stroke="var(--line)"/>`;
+  [0,.5,1].forEach(f => s += `<text x="${L-6}" y="${y(max*f)+4}" text-anchor="end">${Math.round(max*f)}s</text>`);
+  s += SPEED.map((d,i)=>`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${d.share}</text>`).join("");
+  s += line("pandas","var(--haze)") + line("spark","var(--accent)");
+  const last = SPEED.length-1;
+  s += `<text x="${x(last)-4}" y="${y(SPEED[last].pandas)-8}" text-anchor="end" style="fill:var(--haze)">pandas</text>`+
+       `<text x="${x(last)-4}" y="${y(SPEED[last].spark)+16}" text-anchor="end" style="fill:var(--accent)">Spark</text>`;
+  el.innerHTML = s + "</svg>";
+})(document.getElementById("c-speed"));
+
+document.getElementById("log").innerHTML = LOG.map(([k,t]) =>
+  `<li><span class="pill ${/in progress/i.test(t) ? "running" : "done"}">${esc(k)}</span><span>${esc(t)}</span></li>`).join("");
+
+document.getElementById("foot").textContent =
+  "BDA Project · Urban Air Quality with Apache Spark · each built version is also saved as a numbered zip with its own notes.";
+</script>

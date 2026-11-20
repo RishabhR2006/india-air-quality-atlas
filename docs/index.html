@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>India Air Quality Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#EEF2F1; --surface:#FCFCFB; --ink:#15242B; --ink2:#51656D; --muted:#7D8C92; --line:#D5DEDF; --grid:#E3E9E9;
+  --accent:#1F6F8B; --accent-soft:#DCEAF0; --land:#E4EBE9; --land-edge:#B9C7C8;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4;
+  --aqi1:#3a9b3a; --aqi2:#8cc43f; --aqi3:#e0b800; --aqi4:#ef8a17; --aqi5:#dc3b30; --aqi6:#8a1c1c;
+  --crit:#d03b3b; --good:#006300;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0E181C; --surface:#152228; --ink:#E6EEF0; --ink2:#A9BBC1; --muted:#80939A; --line:#2A3C44; --grid:#22333A;
+    --accent:#6BB8D4; --accent-soft:#1B3844; --land:#1C2C33; --land-edge:#35505A;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181;
+    --crit:#e66767; --good:#0ca30c;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0E181C; --surface:#152228; --ink:#E6EEF0; --ink2:#A9BBC1; --muted:#80939A; --line:#2A3C44; --grid:#22333A;
+  --accent:#6BB8D4; --accent-soft:#1B3844; --land:#1C2C33; --land-edge:#35505A;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181;
+  --crit:#e66767; --good:#0ca30c;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);margin:0}
+.card,.kpi,.grp{min-width:0}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:20px;padding-block:28px 56px}
+h1,h2,h3{font-family:var(--display);line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:700}
+h2{font-size:1.25rem;font-weight:700}
+h3{font-size:1rem;font-weight:600;font-family:var(--body)}
+p{margin:0 0 10px}
+.eyebrow{font:500 .72rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+.lede{color:var(--ink2);max-width:72ch;margin-top:10px}
+.meta{font:400 .78rem var(--mono);color:var(--muted);margin-top:6px}
+.num{font-variant-numeric:tabular-nums}
+
+/* filter bar */
+.filters{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;margin-top:22px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);
+  padding-block:10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.fgroup{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.flabel{font:500 .7rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{font:500 .85rem var(--body);color:var(--ink2);background:none;border:0;padding:6px 11px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+:root[data-theme="dark"] .seg button[aria-pressed="true"]{color:#0E181C}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .seg button[aria-pressed="true"]{color:#0E181C}}
+.seg button:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{font:500 .9rem var(--body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-width:220px}
+
+/* layout */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi .k{font:500 .7rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.kpi .v{font:600 1.7rem/1.15 var(--body);margin-top:4px}
+.kpi .v small{font-size:.8rem;font-weight:500;color:var(--ink2);margin-left:4px}
+.kpi .d{font-size:.84rem;color:var(--ink2);margin-top:2px}
+.grid{display:grid;gap:16px;margin-top:16px}
+.g-map{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:900px){.g-map,.g-2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.sub{font-size:.84rem;color:var(--ink2)}
+section{margin-top:40px}
+.sec-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+.sec-h p{color:var(--ink2);margin:0}
+
+/* map */
+.mapbox{position:relative}
+.mapbox svg{width:100%;height:auto;display:block;max-height:640px}
+.land{fill:var(--land);stroke:var(--land-edge);stroke-width:1}
+.facets{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.facets figure{margin:0}
+.facets svg{width:100%;height:auto;display:block}
+.facets figcaption{display:flex;flex-direction:column;font-size:.8rem;line-height:1.3;margin-top:2px}
+.facets figcaption span{color:var(--ink2)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.8rem;color:var(--ink2);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--surface);font-size:.8rem;line-height:1.4;padding:8px 10px;border-radius:8px;max-width:240px;
+  box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:4}
+.tip b{font-weight:600}
+.tip .t-mono{font-family:var(--mono);font-size:.76rem;opacity:.85}
+
+/* ranking */
+.rank{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.rank li{display:grid;grid-template-columns:22px minmax(0,8.5rem) 1fr auto;align-items:center;gap:8px;font-size:.86rem;cursor:pointer;border-radius:6px;padding:2px 4px}
+.rank li:hover{background:var(--accent-soft)}
+.rank li.sel{background:var(--accent-soft);font-weight:600}
+.rank .pos{font:500 .75rem var(--mono);color:var(--muted);text-align:right}
+.rank .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank .bar{height:10px;border-radius:0 4px 4px 0;background:var(--accent);min-width:2px}
+.rank .val{font:500 .8rem var(--mono);font-variant-numeric:tabular-nums;color:var(--ink2);min-width:3.5rem;text-align:right}
+
+/* charts */
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.chart text{fill:var(--muted);font:11px var(--mono)}
+.chart .gridl{stroke:var(--grid);stroke-width:1}
+.chart .base{stroke:var(--line);stroke-width:1}
+.keys{display:flex;gap:14px;font-size:.8rem;color:var(--ink2);margin-top:4px;flex-wrap:wrap}
+.keys span{display:inline-flex;align-items:center;gap:6px}
+.keys i{width:16px;height:2px;display:inline-block;border-radius:1px}
+details.tbl{margin-top:8px}
+details.tbl summary{cursor:pointer;font-size:.8rem;color:var(--accent);list-style:none}
+details.tbl summary::-webkit-details-marker{display:none}
+details.tbl summary::before{content:"▸ ";}
+details.tbl[open] summary::before{content:"▾ ";}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.82rem;margin-top:6px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--grid);text-align:left;white-space:nowrap}
+th{font:600 .68rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+tr.hl td{background:var(--accent-soft);font-weight:600}
+
+/* misc blocks */
+.groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+@media (max-width:900px){.groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.groups{grid-template-columns:minmax(0,1fr)}}
+.grp{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface)}
+.grp .gh{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.92rem}
+.grp dl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:8px 0 0;font-size:.82rem}
+.grp dt{color:var(--ink2)} .grp dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.grp .ex{font-size:.8rem;color:var(--muted);margin-top:6px}
+.skill{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.skill .row{display:grid;grid-template-columns:minmax(0,11rem) 1fr 4rem;gap:10px;align-items:center;font-size:.85rem}
+.skill .track{height:14px;background:var(--grid);border-radius:0 4px 4px 0;position:relative}
+.skill .fill{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:0 4px 4px 0}
+.skill .v{font:500 .8rem var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.8rem;color:var(--muted);margin-top:8px}
+.flaglist{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:6px}
+.flaglist li{display:grid;grid-template-columns:auto 1fr;gap:10px;font-size:.84rem;align-items:start}
+.flaglist .badge{font:600 .7rem var(--mono);color:#fff;background:var(--crit);border-radius:4px;padding:2px 6px;margin-top:2px}
+.v7-key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+.v7-key div{display:flex;flex-direction:column;font-size:.85rem;border-left:3px solid var(--accent);padding-left:10px}
+.v7-key span{color:var(--ink2)}
+@media (max-width:640px){.v7-key{grid-template-columns:minmax(0,1fr)}}
+.lad{display:flex;flex-direction:column;gap:9px;margin-top:10px}
+.lad .row{display:grid;grid-template-columns:minmax(0,12.5rem) 1fr 4.2rem;gap:10px;align-items:center;font-size:.84rem}
+.lad .row.final{font-weight:600}
+@media (max-width:560px){.lad .row{grid-template-columns:minmax(0,1fr) 4.2rem;row-gap:3px}.lad .row>span:first-child{grid-column:1/-1}}
+.lad .row .tag{font:500 .66rem var(--mono);color:var(--muted);display:block;font-weight:400}
+.lad .trk{position:relative;height:16px}
+.lad .zero{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--ink2)}
+.lad .bar{position:absolute;top:3px;height:10px;border-radius:2px}
+.lad .ci{position:absolute;top:7px;height:2px;background:var(--ink)}
+.lad .v{font:500 .8rem var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.lad .sd{position:absolute;top:0;width:2px;height:16px;margin-left:-1px;background:var(--ink);opacity:.55}
+.lad .off{position:absolute;left:-9px;top:-3px;font-size:.85rem;line-height:1;color:var(--crit)}
+.pill{display:inline-block;font:600 .68rem var(--mono);padding:2px 7px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.pill.no{background:color-mix(in srgb,var(--muted) 22%,transparent);color:var(--ink2)}
+.pill.bad{background:color-mix(in srgb,var(--crit) 18%,transparent);color:var(--crit)}
+.foot{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.loading{padding:40px;text-align:center;color:var(--muted)}
+@media (prefers-reduced-motion: no-preference){ .stn{transition:r .15s} }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">BDA Project · Dashboard</div>
+    <h1>India Air Quality Atlas</h1>
+    <p class="lede">Hourly readings from India's government monitoring stations, collected from OpenAQ, cleaned and analysed with Hadoop HDFS and Apache Spark. Pick a pollutant and a city: the map, rankings and charts all follow. All numbers are precomputed by the pipeline and loaded from data files: this is an offline results atlas, not a live feed, and it does not run the model in your browser.</p>
+    <div class="meta" id="meta">Loading data…</div>
+  </header>
+
+  <div class="filters" role="toolbar" aria-label="Dashboard filters">
+    <div class="fgroup"><span class="flabel" id="pl-l">Pollutant</span><div class="seg" id="pol" role="group" aria-labelledby="pl-l"></div></div>
+    <div class="fgroup"><label class="flabel" for="city">City</label><select id="city"></select></div>
+    <div class="fgroup"><span class="flabel" id="mm-l">Map colour</span><div class="seg" id="mapmode" role="group" aria-labelledby="mm-l"></div></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid g-map">
+    <div class="card">
+      <div class="card-h"><h2 id="map-title">Station map</h2><span class="sub" id="map-sub"></span></div>
+      <div class="mapbox" id="mapbox"><div class="loading">Drawing the map…</div></div>
+      <div class="legend" id="map-legend"></div>
+      <p class="note" id="map-note"></p>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2 id="rank-title">City ranking</h2>
+        <div class="seg" id="rankdir" role="group" aria-label="Ranking order"></div></div>
+      <p class="sub" id="rank-sub"></p>
+      <ol class="rank" id="rank"></ol>
+    </div>
+  </div>
+
+  <div class="grid g-2">
+    <div class="card chart">
+      <div class="card-h"><h2 id="day-title">Daily cycle</h2></div>
+      <p class="sub" id="day-sub"></p>
+      <div id="day"></div>
+      <div class="keys" id="day-keys"></div>
+      <details class="tbl"><summary>Show as a table</summary><div class="scroll" id="day-tbl"></div></details>
+    </div>
+    <div class="card chart">
+      <div class="card-h"><h2 id="mon-title">Seasonal cycle</h2></div>
+      <p class="sub" id="mon-sub"></p>
+      <div id="mon"></div>
+      <div class="keys" id="mon-keys"></div>
+      <details class="tbl"><summary>Show as a table</summary><div class="scroll" id="mon-tbl"></div></details>
+    </div>
+  </div>
+
+  <section>
+    <div class="sec-h"><h2>How well can we predict PM2.5? Versions V2–V6</h2><p>Scored on Mar – Sep 2026 only, months the models never saw. These versions were never tested on a winter; V7 to V10 below do that, and V10's results are the final ones.</p></div>
+    <div class="grid g-2">
+      <div class="card">
+        <h3>Improvement over "it will be the same as now"</h3>
+        <p class="sub">How much smaller each model's average miss is than the simple guess, on the same hours.</p>
+        <div id="skill"></div>
+        <p class="note" id="skill-note"></p>
+      </div>
+      <div class="card">
+        <h3 id="cerr-title">Average miss by city, 24 hours ahead</h3>
+        <p class="sub">V6's best model vs the simple guess, µg/m³, Mar – Sep 2026. Cities with the most test hours.</p>
+        <div class="scroll" id="cerr"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="v7">
+    <div class="sec-h"><h2>V7 to V10: tested on a winter the model had never seen, and on brand-new data</h2>
+      <p>Predicting the average PM2.5 over the next 24 hours (what India's AQI uses), against "it will be the same as the last 24 hours".</p></div>
+    <div class="v7-key">
+      <div><b>Learned Feb–Oct 2025, tested Nov 2025 – Feb 2026</b><span>the winter test: smog the model had never seen</span></div>
+      <div><b>Learned Feb 2025 – Feb 2026, tested Mar – Sep 2026</b><span>the spring–monsoon test</span></div>
+      <div><b>Learned Feb 2025 – 21 Sep 2026, tested 22 Sep – 17 Oct 2026</b><span>the fresh test (V10): data recorded after every earlier version was built, scored once</span></div>
+    </div>
+    <div class="card" style="margin-top:16px" id="v10-card" hidden><h3>V10: LightGBM, and a test on brand-new data</h3><p class="sub">V10 switched the forecaster from 3 Random Forests (V9) to LightGBM, with its recipe chosen on the learning months by a rule fixed beforehand. The fresh test uses OpenAQ data recorded after our main download ended, cleaned and built with the same rules and code; the recipe and the test plan were written down before any fresh forecast was made. Next-24-hour average; percentages = how much smaller the average miss is than "same as the last 24 hours".</p><div class="scroll" id="v10-tbl"></div><p class="note" id="v10-note"></p></div>
+    <div class="card chart" style="margin-top:16px" id="fc-card" hidden>
+      <div class="card-h"><h3 id="fc-title">Forecast vs what happened</h3><span class="sub" id="fc-station"></span></div>
+      <p class="sub" id="fc-sub"></p>
+      <div id="fc"></div>
+      <div class="keys" id="fc-keys"></div>
+      <p class="note" id="fc-sum"></p>
+      <details class="tbl"><summary>Show as a table</summary><div class="scroll" id="fc-tbl" style="max-height:340px;overflow-y:auto"></div></details>
+    </div>
+    <div class="grid g-2">
+      <div class="card"><h3>Winter test: better than "same as now" by</h3><p class="sub">Each bar is a real model, trained and scored. The thin line is the 95% confidence range (1,000 resamples of days). Models trained with 3 random seeds show their average as the bar and each single forest as a small tick. ◂ marks a bar that runs off the scale.</p><div id="v7-ladder-W"></div></div>
+      <div class="card"><h3>Spring–monsoon test: better than "same as now" by</h3><p class="sub">Same models, same method.</p><div id="v7-ladder-S"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>What each addition is really worth</h3>
+      <p class="sub">Gain in skill points from adding each group of clues, with its 95% confidence range. "Reliable" means the range stays above zero. Weather, neighbours, upwind, multi-day trend and satellite fires are measured on models averaged over 3 random seeds.</p>
+      <div class="scroll" id="v7-steps"></div>
+      <p class="note" id="v7-steps-note"></p>
+    </div>
+    <div class="grid">
+      <div class="card"><h3>Calibrated 90% ranges</h3><p class="sub">Does the true value land inside the range 90% of the time? Target: 90% in every season and station group.</p><div class="scroll" id="v7-ranges"></div><p class="note" id="v7-ranges-note"></p></div>
+      <div class="card"><h3>"Poor or worse" day warnings</h3><p class="sub">Warnings for a 24-hour average above 90 µg/m³, compared with "the last 24 hours were Poor, so tomorrow will be".</p><div class="scroll" id="v7-warn"></div><p class="note" id="v7-warn-note"></p></div>
+    </div>
+    <div class="grid">
+      <div class="card"><h3>Ranges on dangerous days (V9 method, V10 forecasts)</h3><p class="sub">A range that holds 90% of all hours can still miss the hours that matter. Share of hours inside the range: all hours, and hours that turned out Very Poor or worse (above 120 µg/m³).</p><div class="scroll" id="v9-danger"></div><p class="note" id="v9-danger-note"></p></div>
+      <div class="card"><h3>Is a warning worth acting on? (V9 method, V10 forecasts)</h3><p class="sub">Share of the possible savings a Poor-day forecast delivers to someone whose action costs a given fraction of the loss it prevents (1 = perfect, 0 = no better than always or never acting, below 0 = worse). Every station, every test hour.</p><div class="scroll" id="v9-value"></div><p class="note" id="v9-value-note"></p></div>
+    </div>
+    <div class="card" style="margin-top:16px" id="v9-outage-card" hidden><h3>When a station goes offline (V9 study, with the V9 forest)</h3><p class="sub">Simulated outages on the test months: the station's own readings from the last hours are blanked (weather, neighbours and fires stay). Average miss in µg/m³ for the next-24-hour average.</p><div class="scroll" id="v9-outage"></div><p class="note" id="v9-outage-note"></p></div>
+    <div class="grid">
+      <div class="card"><h3>Other forecast horizons</h3><p class="sub">The same approach for the value 24 hours ahead and 1 hour ahead.</p><div class="scroll" id="v7-horizons"></div></div>
+      <div class="card"><h3>Are the judgment calls robust?</h3><p class="sub">Sensitivity checks and how far one laptop can scale.</p><div id="v7-robust"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-h"><h2 id="groups-title">Kinds of station</h2><p>K-Means grouped stations by their pollution fingerprint alone, without knowing where they are.</p></div>
+    <div class="groups" id="groups"></div>
+  </section>
+
+  <section>
+    <div class="grid g-2">
+      <div class="card">
+        <h3>Then vs now, matched pairs</h3>
+        <p class="sub">The same station in the same calendar month, Jan 2020 – Oct 2022 against Feb 2025 – Sep 2026.</p>
+        <div id="tvn"></div>
+      </div>
+      <div class="card">
+        <h3>Unusual readings</h3>
+        <p class="sub">Readings that missed the 1-hour prediction by far more than usual for their station. Exploratory: there is no list of confirmed faults to check them against. In a planted-fault test they caught 99% of +100 µg/m³ spikes, 46% of +50 spikes and 5% of sudden drops.</p>
+        <div id="anom"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="grid g-2">
+      <div class="card chart">
+        <h3>Is Spark faster?</h3>
+        <p class="sub">Seconds for the same job on growing shares of the 221.7 million raw readings (median of 3 runs, each in a fresh process). pandas and Spark give identical city-month averages, checked value by value.</p>
+        <div id="speed"></div>
+        <div class="keys" id="speed-keys"></div>
+        <details class="tbl"><summary>Show as a table</summary><div class="scroll" id="speed-tbl"></div></details>
+      </div>
+      <div class="card">
+        <h3>From raw files to clean data</h3>
+        <p class="sub">Rows left after each cleaning rule.</p>
+        <div class="scroll" id="funnel"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="foot">
+    <span>Data: OpenAQ (openaq.org), Indian government reference monitors (CPCB network). OpenAQ holds no Indian data for Nov 2022 – Jan 2025.</span>
+    <span>AQI colour bands follow India's National AQI breakpoints (CPCB), applied here to period averages as a reference, not as official AQI values.</span>
+    <span id="foot-map"></span>
+    <span><a href="how-it-works.html">How the model works</a> · <a href="versions.html">Every version compared</a></span>
+    <span>BDA Project · Nakul Diwya Manoj, Rishabh R, Smriti Kaul · Guide: Ms. Sangitha Khare</span>
+  </div>
+</div>
+
+<script>
+(() => {
+const P = ["pm25","pm10","no2","so2","co","o3"];
+const LABEL = {pm25:"PM2.5",pm10:"PM10",no2:"NO₂",so2:"SO₂",co:"CO",o3:"O₃"};
+const UNIT = {pm25:"µg/m³",pm10:"µg/m³",no2:"µg/m³",so2:"µg/m³",co:"mg/m³",o3:"µg/m³"};
+// India National AQI sub-index breakpoints (CPCB): upper limit of each band
+const AQI = {pm25:[30,60,90,120,250], pm10:[50,100,250,350,430], no2:[40,80,180,280,400],
+             so2:[40,80,380,800,1600], co:[1,2,10,17,34], o3:[50,100,168,208,748]};
+const BANDS = ["Good","Satisfactory","Moderate","Poor","Very poor","Severe"];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const SHAPES = ["circle","square","triangle","diamond","cross"];
+const state = { pol:"pm25", city:"", mode:"level", rankDir:"worst" };
+let D = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = (v, p) => v == null ? "—" : (p === "co" ? v.toFixed(2) : (Math.abs(v) >= 100 ? Math.round(v).toLocaleString("en-US") : v.toFixed(1)));
+const band = (v, p) => { if (v == null) return -1; const b = AQI[p]; for (let i = 0; i < b.length; i++) if (v <= b[i]) return i; return 5; };
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+try { const s = JSON.parse(localStorage.getItem("atlas") || "{}"); Object.assign(state, s); } catch (e) {}
+const save = () => { try { localStorage.setItem("atlas", JSON.stringify(state)); } catch (e) {} };
+
+function seg(el, opts, key, onChange){
+  el.innerHTML = opts.map(([v,l]) => `<button type="button" data-v="${v}" aria-pressed="${state[key]===v}">${l}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button"); if (!b) return; state[key] = b.dataset.v;
+    el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x.dataset.v === state[key])); save(); onChange(); };
+}
+
+fetch("dashboard_data.json").then(r => r.json()).then(d => { D = d; init(); }).catch(err => {
+  $("meta").textContent = "Couldn't load the data file (dashboard_data.json). Reload the page to try again.";
+});
+let FV = null;   // the forecast view loads separately, so the rest of the page doesn't wait for it
+let fcW = 0; addEventListener("resize", () => { const w = $("fc").clientWidth; if (FV && D && Math.abs(w - fcW) > 40) { fcW = w; renderForecast(); } });
+fetch("forecast_view.json").then(r => r.ok ? r.json() : null).then(d => { FV = d; if (D) renderForecast(); }).catch(() => {});
+
+function init(){
+  const c = D.cleaning || {};
+  $("meta").textContent = `${(c.stations||0).toLocaleString("en-US")} stations · ${(c.cities||0).toLocaleString("en-US")} cities · ` +
+    `${(c.station_hour_rows||0).toLocaleString("en-US")} clean station-hours · maps and charts show Feb 2025 – Sep 2026 · data built ${D.generated}`;
+  $("foot-map").textContent = `Map outline: ${D.outline.source}. Station positions from OpenAQ.`;
+  seg($("pol"), P.map(p => [p, LABEL[p]]), "pol", renderAll);
+  seg($("mapmode"), [["level","Pollution level"],["group","Station group"],["flags","Unusual readings"]], "mode", () => { renderMap(); });
+  seg($("rankdir"), [["worst","Worst"],["best","Cleanest"]], "rankDir", renderRank);
+  const names = Object.keys(D.cities).sort();
+  if (state.city && !D.cities[state.city]) state.city = "";
+  $("city").innerHTML = `<option value="">All India</option>` + names.map(n => `<option${n===state.city?" selected":""}>${esc(n)}</option>`).join("");
+  $("city").onchange = e => { state.city = e.target.value; save(); renderAll(); };
+  buildMap(); renderAll(); renderStatic();
+}
+function setCity(c){ state.city = c; $("city").value = c; save(); renderAll(); }
+function renderAll(){ renderKpis(); renderMap(); renderRank(); renderCycles(); renderCityErr(); renderForecast(); }
+
+/* ---------------- Forecast vs what happened ---------------- */
+function renderForecast(){
+  if (!FV || !FV.cities) return;
+  const names = Object.keys(FV.cities).sort();
+  if (!names.length) return;
+  $("fc-card").hidden = false;
+  const fallback = FV.cities["Delhi"] ? "Delhi" : names[0];
+  const c = state.city && FV.cities[state.city] ? state.city : fallback, v = FV.cities[c], n = FV.days;
+  const t0 = Date.parse(FV.start + "T00:00:00Z");
+  const date = i => new Date(t0 + i * 864e5);
+  const dLab = i => date(i).toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric", timeZone:"UTC"});
+  $("fc-title").textContent = `Forecast vs what happened: ${c}`;
+  $("fc-station").textContent = `station ${v.station}`;
+  $("fc-sub").textContent = (state.city && !FV.cities[state.city] ? `${state.city} has too few forecast days, so ${c} is shown. ` : "") +
+    `One forecast a day, made at ${FV.issue_hour} am for the average PM2.5 over the next 24 hours (µg/m³), on days the model never saw.${FV.ranges === "per_station" ? " The 90% range is built from this station's own recent misses." : ""}${FV.warn_source === "classifier" ? " Warnings come from the Poor-day classifier." : ""} Pick a city above to change it.`;
+  const el = $("fc"), W = Math.max(320, Math.round(el.clientWidth || 1100)), H = 300, L = 46, R = 12, T = 22, B = 62, ph = H - T - B;   // drawn at the real width, so text stays readable on phones
+  const vals = [...v.a, ...v.f].filter(x => x != null);
+  const nice = niceMax(Math.max(100, ...vals) * 1.1), max = nice.max;
+  const x = i => L + (W - L - R) * i / (n - 1), y = val => T + ph * (1 - Math.min(val, max) / max);
+  const ink = css("--ink"), s1 = css("--s1"), poorC = css("--aqi4"), muted = css("--muted"), ink2 = css("--ink2");
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily forecast and actual PM2.5 for ${esc(c)}">`;
+  for (let k = 0; k <= nice.n; k++) { const val = max * k / nice.n, yy = y(val);
+    s += `<line class="${k ? "gridl" : "base"}" x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${fmtTick(val)}</text>`; }
+  // months along the bottom, and where the second test begins
+  for (let i = 0; i < n; i++) { const d = date(i); if (d.getUTCDate() !== 1) continue;
+    if (W < 700 && d.getUTCMonth() % 2 === 0) continue;   // narrow screens: every other month (the dashed line marks March)
+    const m = MONTHS[d.getUTCMonth()] + (d.getUTCMonth() === 0 ? ` ’${String(d.getUTCFullYear()).slice(2)}` : "");
+    s += `<text x="${x(i)}" y="${H-6}" text-anchor="middle">${m}</text>`;
+    if (d.getUTCMonth() === 2) s += `<line x1="${x(i)}" x2="${x(i)}" y1="${T-14}" y2="${T+ph}" stroke="${muted}" stroke-dasharray="3 3"/>` +
+      `<text x="${x(i)-6}" y="${T-6}" text-anchor="end">winter test</text><text x="${x(i)+6}" y="${T-6}">spring–monsoon test</text>`; }
+  // 90% range as a light band (contiguous runs only)
+  let band = "", run = [];
+  const flush = () => { if (run.length > 1) band += "M" + run.map(i => `${x(i).toFixed(1)},${y(v.hi[i]).toFixed(1)}`).join("L") +
+    "L" + run.slice().reverse().map(i => `${x(i).toFixed(1)},${y(v.lo[i]).toFixed(1)}`).join("L") + "Z"; run = []; };
+  for (let i = 0; i < n; i++) { if (v.lo[i] != null && v.hi[i] != null) run.push(i); else flush(); } flush();
+  s += `<path d="${band}" fill="${s1}" fill-opacity=".16"/>`;
+  if (90 < max) s += `<line x1="${L}" x2="${W-R}" y1="${y(90)}" y2="${y(90)}" stroke="${poorC}" stroke-dasharray="5 4"/><text x="${W-R-4}" y="${y(90)-5}" text-anchor="end">Poor above 90</text>`;
+  const line = (arr, color, w) => { let d = "", pen = false; arr.forEach((val, i) => { if (val == null) { pen = false; return; }
+    d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(val).toFixed(1)}`; pen = true; });
+    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`; };
+  s += line(v.a, ink, 1.6) + line(v.f, s1, 2);
+  // strips: days that were Poor, and days with a warning
+  const sy1 = T + ph + 10, sy2 = sy1 + 13, bw = Math.max(1.5, (W - L - R) / n - 0.6);
+  s += `<text x="${L-6}" y="${sy1+8}" text-anchor="end">Poor</text><text x="${L-6}" y="${sy2+8}" text-anchor="end">Warned</text>`;
+  for (let i = 0; i < n; i++) {
+    if (v.a[i] != null && v.a[i] > 90) s += `<rect x="${(x(i) - bw/2).toFixed(1)}" y="${sy1}" width="${bw.toFixed(1)}" height="9" fill="${poorC}"/>`;
+    if (v.w[i] === 1) s += `<rect x="${(x(i) - bw/2).toFixed(1)}" y="${sy2}" width="${bw.toFixed(1)}" height="9" fill="${ink2}"/>`; }
+  s += `<g class="hov" pointer-events="none"></g><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-24}" fill="transparent"/></svg><div class="tip" hidden></div>`;
+  el.innerHTML = s; el.style.position = "relative";
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), hov = svg.querySelector(".hov");
+  const f1 = val => val == null ? "—" : val.toFixed(0);
+  svg.addEventListener("mousemove", e => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const m = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const i = Math.max(0, Math.min(n - 1, Math.round((m.x - L) / (W - L - R) * (n - 1))));
+    hov.innerHTML = `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${T+ph}" stroke="${css("--line")}"/>` +
+      [[v.a[i], ink], [v.f[i], s1]].map(([val, col]) => val == null ? "" : `<circle cx="${x(i)}" cy="${y(val)}" r="4" fill="${col}" stroke="${css("--surface")}" stroke-width="2"/>`).join("");
+    tip.innerHTML = v.a[i] == null ? `<b>${dLab(i)}</b><br>No forecast this day` :
+      `<b>${dLab(i)}</b><br>What happened: <b>${f1(v.a[i])}</b><br>Forecast: <b>${f1(v.f[i])}</b> (range ${f1(v.lo[i])}–${f1(v.hi[i])})<br>` +
+      `"Same as last 24 h": ${f1(v.b[i])}<br>Poor-day warning: ${v.w[i] === 1 ? "<b>yes</b>" : "no"}`;
+    tip.hidden = false; const box = el.getBoundingClientRect(); let tx = e.clientX - box.left + 12; if (tx + 230 > box.width) tx -= 244;
+    tip.style.left = tx + "px"; tip.style.top = (e.clientY - box.top - 10) + "px";
+  });
+  svg.addEventListener("mouseleave", () => { hov.innerHTML = ""; tip.hidden = true; });
+  $("fc-keys").innerHTML = `<span><i style="background:${ink}"></i>What happened</span><span><i style="background:${s1};height:3px"></i>Forecast</span>` +
+    `<span><i style="background:${s1};opacity:.3;height:10px;border-radius:2px"></i>90% range</span>` +
+    `<span><i style="background:${poorC};height:9px;width:9px;border-radius:2px"></i>Poor day</span><span><i style="background:${ink2};height:9px;width:9px;border-radius:2px"></i>Warning issued</span>`;
+  const u = v.sum;
+  $("fc-sum").textContent = `Over ${u.days} days the forecast missed by ${u.mae_forecast} µg/m³ on average, against ${u.mae_same} for "same as the last 24 hours". ` +
+    `The true value fell inside the 90% range on ${(u.in_range * 100).toFixed(0)}% of days. ` +
+    (u.poor_days || u.warned ? `${u.poor_days} Poor day${u.poor_days === 1 ? "" : "s"}; ${u.warned} warning${u.warned === 1 ? "" : "s"} issued, ${u.caught} of them on a day that turned out Poor.` : "No Poor days and no warnings.");
+  const rows = []; for (let i = 0; i < n; i++) if (v.a[i] != null) rows.push([dLab(i), f1(v.a[i]), f1(v.f[i]), `${f1(v.lo[i])}–${f1(v.hi[i])}`, f1(v.b[i]), v.w[i] === 1 ? "yes" : ""]);
+  $("fc-tbl").innerHTML = tableHtml(["Forecast made", "Happened", "Forecast", "90% range", "Same as last 24 h", "Warning"], rows);
+}
+
+/* ---------------- KPIs ---------------- */
+function renderKpis(){
+  const p = state.pol, cm = D.city_means.filter(x => x[p] != null && x.hours >= 2000);
+  const worst = cm.slice().sort((a,b) => b[p]-a[p])[0], best = cm.slice().sort((a,b) => a[p]-b[p])[0];
+  const natMean = avg(D.stations.map(s => s[p]));
+  const sel = state.city ? D.city_means.find(x => x.city === state.city) : null;
+  const selV = sel ? sel[p] : natMean;
+  const tiles = [
+    [state.city ? `${state.city} average` : "Average across stations", `${fmt(selV,p)}<small>${UNIT[p]}</small>`,
+      state.city ? `${diffTxt(selV, natMean)} the station average of ${fmt(natMean,p)}` : `${LABEL[p]}, Feb 2025 – Sep 2026`],
+    ["AQI band of that average", BANDS[band(selV,p)] || "—", `India's AQI bands for ${LABEL[p]}`],
+    ["Worst city", worst ? esc(worst.city) : "—", worst ? `${fmt(worst[p],p)} ${UNIT[p]}` : ""],
+    ["Cleanest city", best ? esc(best.city) : "—", best ? `${fmt(best[p],p)} ${UNIT[p]}` : ""],
+  ];
+  $("kpis").innerHTML = tiles.map(([k,v,d]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join("");
+}
+const avg = a => { const v = a.filter(x => x != null); return v.length ? v.reduce((s,x)=>s+x,0)/v.length : null; };
+const diffTxt = (a,b) => { if (a==null||b==null) return ""; const r = (a/b-1)*100; return `${Math.abs(r).toFixed(0)}% ${r>=0?"above":"below"}`; };
+
+/* ---------------- Map ---------------- */
+let mapSvg, tipEl;
+function buildMap(){
+  const o = D.outline;
+  $("mapbox").innerHTML = `<svg viewBox="-10 -10 ${o.w+20} ${o.h+20}" role="img" aria-label="Map of India with monitoring stations">
+    <path class="land" d="${o.path}"/><g id="stns"></g><g id="stn-sel"></g></svg><div class="facets" id="facets" hidden></div><div class="tip" id="tip" hidden></div>`;
+  mapSvg = $("mapbox").querySelector("svg"); tipEl = $("tip");
+  mapSvg.addEventListener("mousemove", onMapMove); mapSvg.addEventListener("mouseleave", () => { tipEl.hidden = true; hoverKey = null; });
+  mapSvg.addEventListener("click", () => { if (hoverKey) { const s = D.stations.find(x => x.k === hoverKey); if (s) setCity(s.c); } });
+}
+function shapePath(i, x, y, r){
+  switch (SHAPES[i % 5]) {
+    case "square": return `M${x-r*.85},${y-r*.85}h${r*1.7}v${r*1.7}h${-r*1.7}Z`;
+    case "triangle": return `M${x},${y-r*1.1}L${x+r},${y+r*.75}L${x-r},${y+r*.75}Z`;
+    case "diamond": return `M${x},${y-r*1.15}L${x+r*1.05},${y}L${x},${y+r*1.15}L${x-r*1.05},${y}Z`;
+    case "cross": { const a=r*.38; return `M${x-a},${y-r}h${2*a}v${r-a}h${r-a}v${2*a}h${a-r}v${r-a}h${-2*a}v${a-r}h${a-r}v${-2*a}h${r-a}Z`; }
+    default: return `M${x-r},${y}a${r},${r} 0 1,0 ${2*r},0a${r},${r} 0 1,0 ${-2*r},0Z`;
+  }
+}
+const groupColor = g => css(`--s${(g % 5) + 1}`);
+const groupName = g => { const x = D.groups.find(r => r.cluster === g); return x ? x.name : "Not grouped"; };
+function renderMap(){
+  if (!mapSvg) return;
+  const p = state.pol, mode = state.mode, surf = css("--surface");
+  const facets = $("facets");
+  mapSvg.hidden = mode === "group"; facets.hidden = mode !== "group";
+  if (mode === "group") { renderFacets(); return; }
+  const st = D.stations.filter(s => mode !== "level" || s[p] != null)
+    .sort((a,b) => mode === "flags" ? a.f - b.f : (a[p] ?? 0) - (b[p] ?? 0));
+  let html = "";
+  for (const s of st) {
+    let fill, r = 4.2, d;
+    if (mode === "level") { fill = css(`--aqi${band(s[p],p)+1}`); r = 3.6 + Math.min(band(s[p],p), 5) * .45; d = shapePath(0, s.x, s.y, r); }
+    else if (mode === "group") { if (s.g == null) { fill = css("--muted"); r = 2.6; d = shapePath(0, s.x, s.y, r); } else { fill = groupColor(s.g); d = shapePath(s.g, s.x, s.y, 4.6); } }
+    else { fill = s.f ? css("--crit") : css("--muted"); r = s.f ? 3 + Math.min(Math.sqrt(s.f) * 1.1, 9) : 2.4; d = shapePath(0, s.x, s.y, r); }
+    const dim = state.city && s.c !== state.city ? ' opacity="0.35"' : "";
+    html += `<path class="stn" d="${d}" fill="${fill}" stroke="${surf}" stroke-width="1.4"${dim}/>`;
+  }
+  mapSvg.querySelector("#stns").innerHTML = html;
+  const sel = state.city ? D.stations.filter(s => s.c === state.city) : [];
+  mapSvg.querySelector("#stn-sel").innerHTML = sel.map(s => `<circle cx="${s.x}" cy="${s.y}" r="8" fill="none" stroke="${css("--ink")}" stroke-width="1.6"/>`).join("");
+  // title, legend, note
+  $("map-title").textContent = mode === "level" ? `${LABEL[p]} by station` : mode === "group" ? "Station groups (K-Means)" : "Unusual readings by station";
+  $("map-sub").textContent = `${st.length} stations`;
+  if (mode === "level") {
+    const b = AQI[p], lo = [0, ...b.map(x => x)];
+    $("map-legend").innerHTML = BANDS.map((n,i) => `<span><i class="sw" style="background:var(--aqi${i+1})"></i>${n} <span class="num" style="color:var(--muted)">${i<5?`≤${b[i]}`:`>${b[4]}`}</span></span>`).join("") + `<span style="color:var(--muted)">${UNIT[p]}</span>`;
+    $("map-note").textContent = `Each station's average ${LABEL[p]}, Feb 2025 – Sep 2026, coloured by India's AQI band. Bigger dots are worse bands. Only stations with at least 500 hours of ${LABEL[p]} are shown. Hover for details; click a station to select its city.`;
+  } else {
+    $("map-legend").innerHTML = `<span><i class="sw" style="background:var(--crit);border-radius:50%"></i>Flagged readings (bigger = more)</span><span><i class="sw" style="background:var(--muted);border-radius:50%"></i>None flagged</span>`;
+    $("map-note").textContent = "Counts of flagged hours per station in the test period (Mar – Sep 2026). Many flags on one station usually means a faulty sensor.";
+  }
+}
+// Five groups are too many colours to tell apart on one map, so each group gets its own small map
+function renderFacets(){
+  const o = D.outline, acc = css("--accent"), mut = css("--line"), surf = css("--surface");
+  const groups = D.groups.slice().sort((a,b) => b.pm25_mean - a.pm25_mean);
+  $("facets").innerHTML = groups.map(g => {
+    const pts = D.stations.map(s => s.g === g.cluster
+      ? `<circle cx="${s.x}" cy="${s.y}" r="7" fill="${acc}" stroke="${surf}" stroke-width="2"/>`
+      : `<circle cx="${s.x}" cy="${s.y}" r="3.5" fill="${mut}"/>`);
+    const mine = pts.filter(x => x.includes(acc)), rest = pts.filter(x => !x.includes(acc));
+    return `<figure><svg viewBox="-10 -10 ${o.w+20} ${o.h+20}" role="img" aria-label="${esc(g.name)}: ${g.stations} stations">
+      <path class="land" d="${o.path}"/>${rest.join("")}${mine.join("")}</svg>
+      <figcaption><b>${esc(g.name)}</b><span>${g.stations} stations · avg PM2.5 ${g.pm25_mean.toFixed(0)}</span></figcaption></figure>`;
+  }).join("");
+  $("map-title").textContent = "Station groups (K-Means)";
+  $("map-sub").textContent = `${groups.reduce((s,g) => s + g.stations, 0)} stations in ${groups.length} groups`;
+  $("map-legend").innerHTML = `<span><i class="sw" style="background:var(--accent);border-radius:50%"></i>Stations in the group</span><span><i class="sw" style="background:var(--line);border-radius:50%"></i>All other stations</span>`;
+  $("map-note").textContent = "One small map per group, most polluted first. K-Means grouped stations only by their pollution pattern, without knowing where they are, yet each group sits in its own part of the country.";
+  tipEl.hidden = true;
+}
+let hoverKey = null;
+function onMapMove(e){
+  const pt = mapSvg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const m = pt.matrixTransform(mapSvg.getScreenCTM().inverse());
+  let best = null, bd = 14 * 14;
+  for (const s of D.stations) { const dx = s.x - m.x, dy = s.y - m.y, dd = dx*dx + dy*dy; if (dd < bd) { bd = dd; best = s; } }
+  if (!best) { tipEl.hidden = true; hoverKey = null; mapSvg.style.cursor = "default"; return; }
+  hoverKey = best.k; mapSvg.style.cursor = "pointer";
+  const p = state.pol, b = band(best[p], p);
+  tipEl.innerHTML = `<b>${esc(best.c)}</b><br><span class="t-mono">${esc(best.k)}</span><br>` +
+    `${LABEL[p]}: <b>${fmt(best[p],p)}</b> ${UNIT[p]}${b>=0?` · ${BANDS[b]}`:""}<br>` +
+    `Group: ${esc(groupName(best.g))}<br>Flagged hours: ${best.f} · data hours: ${best.h.toLocaleString("en-US")}`;
+  tipEl.hidden = false;
+  const box = $("mapbox").getBoundingClientRect();
+  let x = e.clientX - box.left + 14, y = e.clientY - box.top + 14;
+  if (x + 240 > box.width) x = e.clientX - box.left - 250;
+  tipEl.style.left = x + "px"; tipEl.style.top = y + "px";
+}
+
+/* ---------------- Ranking ---------------- */
+function renderRank(){
+  const p = state.pol;
+  const rows = D.city_means.filter(x => x[p] != null && x.hours >= 2000)
+    .sort((a,b) => state.rankDir === "worst" ? b[p]-a[p] : a[p]-b[p]);
+  const top = rows.slice(0, 15), max = Math.max(...rows.map(x => x[p]));
+  const selIdx = state.city ? rows.findIndex(x => x.city === state.city) : -1;
+  const show = top.slice(); if (selIdx >= 15) show.push(rows[selIdx]);
+  $("rank-title").textContent = `${state.rankDir === "worst" ? "Most polluted" : "Cleanest"} cities, ${LABEL[p]}`;
+  $("rank-sub").textContent = `Average ${LABEL[p]}, ${UNIT[p]}, Feb 2025 – Sep 2026 · ${rows.length} cities with at least 2,000 hours of data. Click a city to select it.`;
+  $("rank").innerHTML = show.map(x => { const i = rows.indexOf(x);
+    return `<li class="${x.city===state.city?"sel":""}" data-c="${esc(x.city)}" title="${esc(x.city)}: ${fmt(x[p],p)} ${UNIT[p]}, ${x.stations} station${x.stations>1?"s":""}">
+      <span class="pos">${i+1}</span><span class="name">${esc(x.city)}</span>
+      <span><span class="bar" style="display:block;width:${(x[p]/max*100).toFixed(1)}%;background:var(--aqi${band(x[p],p)+1})"></span></span>
+      <span class="val">${fmt(x[p],p)}</span></li>`; }).join("");
+  $("rank").onclick = e => { const li = e.target.closest("li"); if (li) setCity(li.dataset.c === state.city ? "" : li.dataset.c); };
+}
+
+/* ---------------- Line charts ---------------- */
+function lineChart(el, xs, series, opts){
+  const W = 560, H = 230, L = 44, R = 12, T = 12, B = 28;
+  const vals = series.flatMap(s => s.v).filter(v => v != null);
+  if (!vals.length) { el.innerHTML = `<p class="note">No ${opts.what} data for this selection.</p>`; return; }
+  let max = Math.max(...vals) * 1.12; const nice = niceMax(max); max = nice.max;
+  const x = i => L + (W-L-R) * i / (xs.length - 1), y = v => T + (H-T-B) * (1 - v / max);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.aria)}">`;
+  for (let k = 0; k <= nice.n; k++) { const v = max * k / nice.n, yy = y(v);
+    s += `<line class="${k?"gridl":"base"}" x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${fmtTick(v)}</text>`; }
+  xs.forEach((lab, i) => { if (opts.tick(i)) s += `<text x="${x(i)}" y="${H-8}" text-anchor="middle">${lab}</text>`; });
+  for (const se of series) {
+    let dpath = "", pen = false;
+    se.v.forEach((v,i) => { if (v == null) { pen = false; return; } dpath += `${pen?"L":"M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
+    s += `<path d="${dpath}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  s += `<g class="hov" pointer-events="none"></g><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/></svg><div class="tip" hidden></div>`;
+  el.innerHTML = s; el.style.position = "relative";
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), hov = svg.querySelector(".hov");
+  svg.addEventListener("mousemove", e => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const m = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const i = Math.max(0, Math.min(xs.length-1, Math.round((m.x - L) / (W-L-R) * (xs.length-1))));
+    hov.innerHTML = `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H-B}" stroke="${css("--line")}"/>` +
+      series.map(se => se.v[i]==null?"":`<circle cx="${x(i)}" cy="${y(se.v[i])}" r="4" fill="${se.color}" stroke="${css("--surface")}" stroke-width="2"/>`).join("");
+    tip.innerHTML = `<b>${opts.full(i)}</b><br>` + series.map(se => `${esc(se.name)}: <b>${se.v[i]==null?"—":opts.fmt(se.v[i])}</b>`).join("<br>");
+    tip.hidden = false; const box = el.getBoundingClientRect(); let tx = e.clientX - box.left + 12; if (tx + 200 > box.width) tx -= 214;
+    tip.style.left = tx + "px"; tip.style.top = (e.clientY - box.top - 10) + "px";
+  });
+  svg.addEventListener("mouseleave", () => { hov.innerHTML = ""; tip.hidden = true; });
+}
+function niceMax(v){ const exp = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1,1.5,2,2.5,3,4,5,6,8,10]) if (m*exp >= v) { const n = [1,1.5,2.5,3].includes(m) ? 3 : 4; return {max:m*exp, n}; } return {max:v, n:4}; }
+const fmtTick = v => v === 0 ? "0" : v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
+function tableHtml(head, rows){ return `<table><thead><tr>${head.map((h,i)=>`<th class="${i?"n":""}">${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?"n":""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`; }
+function renderCycles(){
+  const p = state.pol, c = state.city, prof = c ? D.cities[c] : null;
+  const nat = D.national, accent = css("--s1"), gray = css("--muted");
+  const series = k => { const out = []; if (prof) out.push({name:c, v:prof[k][p], color:accent}); out.push({name:"All India", v:nat[k][p], color: prof ? gray : accent}); return out; };
+  const f = v => `${fmt(v,p)} ${UNIT[p]}`;
+  const hrs = [...Array(24).keys()].map(h => String(h).padStart(2,"0"));
+  $("day-title").textContent = `Daily cycle of ${LABEL[p]}`; $("mon-title").textContent = `Seasonal cycle of ${LABEL[p]}`;
+  $("day-sub").textContent = `Average by hour of day (India time), ${UNIT[p]}.` + (c ? ` ${c} against the all-India average.` : " Select a city to compare.");
+  $("mon-sub").textContent = `Average by calendar month, ${UNIT[p]}.` + (c ? ` ${c} against the all-India average.` : "") + " Feb 2025 – Sep 2026, so Feb to Sep appear twice in the data.";
+  lineChart($("day"), hrs, series("hour"), {tick:i => i%3===0, full:i => `${hrs[i]}:00`, fmt:f, what:"hourly", aria:`Daily cycle of ${LABEL[p]}`});
+  lineChart($("mon"), MONTHS, series("month"), {tick:() => true, full:i => MONTHS[i], fmt:f, what:"monthly", aria:`Seasonal cycle of ${LABEL[p]}`});
+  const keys = s => s.map(x => `<span><i style="background:${x.color}"></i>${esc(x.name)}</span>`).join("");
+  $("day-keys").innerHTML = keys(series("hour")); $("mon-keys").innerHTML = keys(series("month"));
+  const sH = series("hour"), sM = series("month");
+  $("day-tbl").innerHTML = tableHtml(["Hour", ...sH.map(s=>esc(s.name))], hrs.map((h,i) => [h+":00", ...sH.map(s => fmt(s.v[i],p))]));
+  $("mon-tbl").innerHTML = tableHtml(["Month", ...sM.map(s=>esc(s.name))], MONTHS.map((m,i) => [m, ...sM.map(s => fmt(s.v[i],p))]));
+}
+
+/* ---------------- Model error by city ---------------- */
+function renderCityErr(){
+  const rows = (D.city_error || []).filter(r => r.hours >= 5000);
+  let show = rows.slice(0, 12);
+  const sel = state.city ? rows.find(r => r.city === state.city) : null;
+  if (sel && !show.includes(sel)) show.push(sel);
+  if (!show.length) { $("cerr").innerHTML = `<p class="note">Not available.</p>`; return; }
+  $("cerr").innerHTML = `<table><thead><tr><th>City</th><th class="n">Test hours</th><th class="n">Avg PM2.5</th><th class="n">Simple guess</th><th class="n">Model</th><th class="n">Better by</th></tr></thead><tbody>` +
+    show.map(r => `<tr class="${r.city===state.city?"hl":""}"><td>${esc(r.city)}</td><td class="n">${r.hours.toLocaleString("en-US")}</td><td class="n">${r.mean_pm25.toFixed(1)}</td><td class="n">${r.baseline_mae.toFixed(1)}</td><td class="n">${r.mae.toFixed(1)}</td><td class="n">${((1-r.mae/r.baseline_mae)*100).toFixed(1)}%</td></tr>`).join("") + `</tbody></table>`;
+}
+
+/* ---------------- Static sections ---------------- */
+function renderStatic(){
+  try { renderV7(); } catch (e) { console.error(e); $("v7").hidden = true; }
+  // skill by version
+  const M = D.models, rows = [];
+  const add = (label, ver, h, key) => { const r = M[ver] && M[ver].horizons[h] && M[ver].horizons[h][key]; if (r) rows.push({label, h, v:r.skill_vs_baseline}); };
+  for (const h of ["24","1"]) {
+    add("V2 · Linear Regression", "V2", h, "linear_regression");
+    add("V3 · Random Forest", "V3", h, "random_forest");
+    const v6 = M.V6 && M.V6.horizons[h]; if (v6) { const b = v6.best_model; add(`V6 · ${pretty(b)}`, "V6", h, b); }
+  }
+  const mx = Math.max(0.01, ...rows.map(r => Math.abs(r.v)));
+  $("skill").innerHTML = ["24","1"].map(h => `<h3 style="margin-top:10px;font-size:.88rem">${h === "24" ? "24 hours ahead" : "1 hour ahead"}</h3><div class="skill">` +
+    rows.filter(r => r.h === h).map(r => `<div class="row"><span>${esc(r.label)}</span><span class="track"><span class="fill" style="width:${Math.max(0,r.v)/mx*100}%;${r.v<0?"background:var(--crit)":""}"></span></span><span class="v">${r.v>=0?"+":""}${(r.v*100).toFixed(1)}%</span></div>`).join("") + `</div>`).join("");
+  $("skill-note").textContent = "Each version was tested on the hours where all of its clues were available, and compared with the simple guess on exactly those hours.";
+
+  // groups
+  const nw = ["","one","two","three","four","five","six","seven","eight"][D.groups.length] || D.groups.length;
+  $("groups-title").textContent = `${nw[0].toUpperCase()}${nw.slice(1)} kinds of station`;
+  $("groups").innerHTML = D.groups.slice().sort((a,b) => b.pm25_mean - a.pm25_mean).map(g => `<div class="grp">
+    <div class="gh">${esc(g.name)}</div>
+    <dl><dt>Stations</dt><dd>${g.stations}</dd><dt>Avg PM2.5</dt><dd>${g.pm25_mean.toFixed(1)}</dd><dt>Avg NO₂</dt><dd>${g.no2_mean.toFixed(1)}</dd>
+    <dt>Night ÷ afternoon PM2.5</dt><dd>${g.night_day_ratio.toFixed(2)}</dd><dt>Winter ÷ monsoon PM2.5</dt><dd>${g.winter_monsoon_ratio.toFixed(2)}</dd>
+    <dt>Evening ÷ afternoon NO₂</dt><dd>${g.no2_evening_ratio.toFixed(2)}</dd></dl>
+    <div class="ex">e.g. ${esc(g.example_cities)}</div></div>`).join("");
+
+  // then vs now
+  const t = D.then_vs_now || [];
+  $("tvn").innerHTML = t.length ? `<div class="scroll"><table><thead><tr><th>Comparison</th><th class="n">Pairs</th><th class="n">Stations</th><th class="n">Then</th><th class="n">Now</th><th class="n">Change</th><th class="n">Cleaner</th></tr></thead><tbody>` +
+    t.map(r => `<tr><td>${esc(r.comparison)}</td><td class="n">${r.station_month_pairs.toLocaleString("en-US")}</td><td class="n">${r.stations}</td><td class="n">${r.pm25_then_mean.toFixed(1)}</td><td class="n">${r.pm25_now_mean.toFixed(1)}</td><td class="n">${r.median_change_pct>0?"+":""}${r.median_change_pct.toFixed(1)}%</td><td class="n">${(r.share_of_pairs_cleaner_now*100).toFixed(0)}%</td></tr>`).join("") +
+    `</tbody></table></div><p class="note">PM2.5 in µg/m³. "Then" and "now" are averages over the matched station-months. Each station-month needs at least 200 hours of data in both periods.</p>` : `<p class="note">Not available.</p>`;
+
+  // anomalies
+  const a = D.anomalies;
+  if (a) {
+    $("anom").innerHTML = `<div class="kpis" style="margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+      <div class="kpi"><div class="k">Flagged</div><div class="v">${a.flagged.toLocaleString("en-US")}</div><div class="d">${(a.flagged_share*100).toFixed(2)}% of ${a.test_station_hours.toLocaleString("en-US")} hours</div></div>
+      <div class="kpi"><div class="k">Spikes / drops</div><div class="v">${a.sudden_spikes.toLocaleString("en-US")} / ${a.sudden_drops.toLocaleString("en-US")}</div><div class="d">sudden rises vs falls</div></div>
+      <div class="kpi"><div class="k">Likely faults</div><div class="v">${a.station_days_with_5plus_flags}</div><div class="d">station-days with 5+ flags</div></div></div>
+      <h3 style="margin-top:12px;font-size:.88rem">Strongest flags</h3><ul class="flaglist">` +
+      a.strongest_15.slice(0,5).map(f => `<li><span class="badge">${f.score.toFixed(0)}×</span><span><b>${esc(f.city)}</b>, ${esc(f.hour)}: PM2.5 went from ${f.pm25_before} to <b>${f.actual}</b>; expected ${f.expected}.${f.far_from_group?" Other stations in its group stayed normal.":""}</span></li>`).join("") +
+      `</ul><p class="note">The badge is how many times bigger than usual the miss was, for that station.</p>`;
+  }
+
+  // speed
+  const bt = D.benchmark && D.benchmark.table;
+  if (bt) {
+    const xs = bt.map(r => `${Math.round(r.share*100)}%`), f = v => `${v.toFixed(1)} s`;
+    const ser = [{name:"pandas, 1 core", v:bt.map(r=>r.pandas), color:css("--s2")},
+                 {name:"Spark, 1 core", v:bt.map(r=>r.spark_1), color:css("--s3")},
+                 {name:"Spark, 8 cores", v:bt.map(r=>r.spark_8), color:css("--s1")}];
+    lineChart($("speed"), xs, ser, {tick:()=>true, full:i => `${xs[i]} of the data (${(bt[i].rows/1e6).toFixed(1)} M rows)`, fmt:f, what:"timing", aria:"Speed test"});
+    $("speed-keys").innerHTML = ser.map(x => `<span><i style="background:${x.color}"></i>${x.name}</span>`).join("");
+    $("speed-tbl").innerHTML = tableHtml(["Data","Rows","pandas","Spark 1 core","Spark 8 cores","Spark 8 vs pandas"],
+      bt.map((r,i) => [xs[i], Math.round(r.rows).toLocaleString("en-US"), f(r.pandas), f(r.spark_1), f(r.spark_8), `${r.speedup_8_vs_pandas.toFixed(2)}×`]));
+  }
+
+  // cleaning funnel
+  const c = D.cleaning;
+  if (c) {
+    const steps = [["Raw readings", c.raw_rows], ["1 · Readable number and time", c.after_parse], ["2 · Pollutants and weather used", c.after_parameter_filter],
+      ["4 · Physically possible values", c.after_range_check], ["5 · Duplicates removed", c.after_dedup], ["6 · Hourly values", c.hourly_values],
+      ["7–8 · Stuck sensors and faulty stations removed", c.hourly_after_flatline], ["Final station-hours", c.station_hour_rows]];
+    const r8 = c.rule8_suspect_stations || [];
+    $("funnel").innerHTML = tableHtml(["Step","Rows left"], steps.map(([k,v]) => [k, (v||0).toLocaleString("en-US")])) +
+      `<p class="note">Rule 3 (one unit per pollutant) corrects values without removing any. From step 6, 15-minute readings are averaged into hours, then pollutants become columns of one station-hour row.</p>` +
+      (r8.length ? `<p class="note"><b>Rule 8, faulty instruments:</b> PM readings removed at ${r8.length} stations (${(c.rule8_pm25_hours_removed||0).toLocaleString("en-US")} PM2.5 hours): ${r8.map(s => esc(s.city)).join(", ")}. Their other pollutants are kept.</p>` : "");
+  }
+}
+/* ---------------- V7 ---------------- */
+const pct = (v, d = 1) => v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(d)}%`;
+const pts = v => v == null ? "—" : `${v >= 0 ? "+" : "−"}${(Math.round(Math.abs(v * 100) * 100 + 1e-6) / 100).toFixed(2)}`;   // half-up, as in the paper
+let FINAL = "M8_plus_fire_resid_ens3";
+const V7_ROWS = [
+  ["M1_v6_clues", "V6 approach", "predicts the level"],
+  ["M1_v6_clues_resid", "V6 clues", "predicts the change"],
+  ["M2_plus_weather_resid", "+ ERA5 weather", ""],
+  ["M3_plus_neighbours_resid", "+ neighbour stations", ""],
+  ["M4_plus_upwind_resid", "+ upwind stations", "V7 final"],
+  ["M7_plus_trend_resid", "+ multi-day trend", "V8 final"],
+  ["M8_plus_fire_resid", "+ satellite fires", "final model (V9)"],
+  ["M6_plus_travel_time_resid", "+ travel-time upwind", "dropped: worse in winter"],
+  ["M5_plus_weather_forecast_resid", "+ perfect weather forecast", "upper bound only"],
+];
+function renderV7(){
+  const V = D.v7; if (!V || !V.horizons || !V.horizons.d24) { $("v7").hidden = true; return; }
+  FINAL = V.final_model || "M8_plus_fire_resid_ens3";
+  const boot = (V.bootstrap && V.bootstrap.folds) || {}, bootE = (V.bootstrap_ens && V.bootstrap_ens.folds) || {};
+  for (const f of ["W", "S"]) {
+    const fr = V.horizons.d24[f]; if (!fr) continue;
+    const ci = (boot[f] && boot[f].skill_vs_persistence) || {}, ciE = (bootE[f] && bootE[f].skill_vs_persistence) || {};
+    // where a model was averaged over 3 random seeds, show the averaged one (steadier) and tick each single forest
+    const rows = V7_ROWS.map(([m, l, tag]) => { const e = m + "_ens3", use = fr.models[e] ? e : m;
+        return fr.models[use] ? {m: use, l, tag: tag === "final model (V9)" ? "V9 final" : tag, s: fr.models[use].skill, ci: ((use === e ? ciE : ci)[use] || {}).ci95,
+          seeds: fr.models[use].seed_skills ? Object.values(fr.models[use].seed_skills) : null} : null; }).filter(Boolean);
+    const T10 = V.v10 && V.v10.d24 && V.v10.d24.folds && V.v10.d24.folds[f];
+    if (T10) rows.push({m: "V10", l: "LightGBM, V8's clues", tag: "final model (V10)", s: T10.lightgbm_v10.skill_vs_persistence,
+      ci: [T10.skill_ci_vs_persistence.lo / 100, T10.skill_ci_vs_persistence.hi / 100], seeds: null});
+    const vals = rows.flatMap(r => [r.s, ...(r.ci || []), ...(r.seeds || [])]).filter(v => v != null);
+    // the scale stops at -6% so the real gains stay visible; a bar beyond it is cut and marked, its number stays true
+    const lo = Math.max(-0.06, Math.min(0, ...vals)), hi = Math.max(0.01, ...vals), span = hi - lo, x = v => ((v - lo) / span * 100).toFixed(2);
+    const c = v => Math.max(lo, Math.min(hi, v));
+    $(`v7-ladder-${f}`).innerHTML = `<div class="lad">` + rows.map(r => `<div class="row${r.m === (T10 ? "V10" : FINAL) ? " final" : ""}">
+      <span>${esc(r.l)}${r.tag ? `<span class="tag">${esc(r.tag)}</span>` : ""}</span>
+      <span class="trk"><span class="zero" style="left:${x(0)}%"></span>
+        <span class="bar" style="left:${x(Math.min(0, c(r.s)))}%;width:${(Math.abs(c(r.s)) / span * 100).toFixed(2)}%;background:${r.s < 0 ? "var(--crit)" : (r.m === "M5_plus_weather_forecast_resid" ? "var(--muted)" : "var(--accent)")}"></span>
+        ${r.ci ? `<span class="ci" style="left:${x(c(r.ci[0]))}%;width:${((c(r.ci[1]) - c(r.ci[0])) / span * 100).toFixed(2)}%"></span>` : ""}${r.s < lo ? `<span class="off" title="off the scale">◂</span>` : ""}${(r.seeds || []).map(v => `<span class="sd" style="left:${x(c(v))}%" title="one forest: ${pct(v)}"></span>`).join("")}</span>
+      <span class="v">${pct(r.s)}</span></div>`).join("") + `</div>
+      <p class="note">Test hours: ${(fr.test_rows || 0).toLocaleString("en-US")}. "Same as now" average miss: ${fr.models.M0_persistence ? fr.models.M0_persistence.mae.toFixed(2) : "—"} µg/m³; V9 final model: ${fr.models[FINAL] ? fr.models[FINAL].mae.toFixed(2) : "—"} µg/m³${T10 ? `; V10: ${T10.lightgbm_v10.mae.toFixed(2)} µg/m³` : ""}.</p>`;
+  }
+  // V10: LightGBM and the fresh test
+  const X = V.v10;
+  if (X && X.d24 && X.d24.folds && X.d24.folds.W) {
+    $("v10-card").hidden = false;
+    const F10 = X.d24.folds, sg = v => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(1)}`, rng = c => `${sg(c.lo)} to ${sg(c.hi)}`;
+    const per = f => F10[f].lightgbm_v10.mae / (1 - F10[f].lightgbm_v10.skill_vs_persistence);
+    const tests = [["W", "Winter test"], ["S", "Spring–monsoon test"], ["F", "<b>Fresh test (new data)</b>"]].filter(([f]) => F10[f]);
+    $("v10-tbl").innerHTML = `<table><thead><tr><th>Test</th><th class="n">hours</th><th class="n">"same as the last 24 h" miss</th><th class="n">V9 forests</th><th class="n">V10</th><th class="n">V10 95% range</th><th class="n">V10 − V9 (points)</th></tr></thead><tbody>` +
+      tests.map(([f, lab]) => { const r = F10[f], d = r.v10_minus_random_forest_v9_skill;
+        return `<tr><td>${lab}</td><td class="n">${r.test_rows.toLocaleString("en-US")}</td><td class="n">${per(f).toFixed(2)}</td><td class="n">${r.random_forest_v9 ? pct(r.random_forest_v9.skill_vs_persistence) : "—"}</td><td class="n"><b>${pct(r.lightgbm_v10.skill_vs_persistence)}</b></td><td class="n">${rng(r.skill_ci_vs_persistence)}%</td><td class="n">${d ? `${sg(d.diff_points)} <span style="color:var(--muted)">[${rng(d)}]</span>` : "—"}</td></tr>`; }).join("") + `</tbody></table>`;
+    const E = X.explore && X.explore.decisions, kept = E ? Object.entries(E).filter(([, v]) => v.kept).map(([k]) => k) : [];
+    const O = X.old_years && X.old_years.folds;
+    $("v10-note").textContent = (F10.F ? `On data no version had seen, V10 beats "same as the last 24 hours" by ${pct(F10.F.lightgbm_v10.skill_vs_persistence)} and the V9 product by ${sg(F10.F.v10_minus_random_forest_v9_skill.diff_points)} points (both 95% ranges above zero); V9's LightGBM baseline with fire clues was ${pct(F10.F.lightgbm_v9_recipe.skill_vs_persistence)}. ` : "") +
+      (E ? `Of 8 changes tried on the learning months, ${kept.length === 1 && kept[0] === "no_fire" ? "only leaving out the satellite-fire clues passed the rule" : "these passed: " + kept.join(", ")}; two older winters (2020–22) helped before the winter test but hurt before spring–monsoon, so they were not adopted. ` : "") +
+      (O && O.W && O.S ? `Measured anyway as an exploratory extra, the older years change V10's skill by ${["W", "S", "F"].filter(f => O[f]).map(f => `${sg(O[f].variant_minus_v10_skill.diff_points)} (${f === "W" ? "winter" : f === "S" ? "spring–monsoon" : "fresh"}, ${rng(O[f].variant_minus_v10_skill)})`).join(", ")} points. ` : "") +
+      `The fresh window is 25 days at the start of the post-monsoon, so it says nothing new about winter or the monsoon.`;
+  }
+  // ladder steps with confidence intervals
+  const steps = ["weather", "neighbours", "upwind", "multi-day trend", "satellite fires", "travel-time upwind", "weather forecast (upper bound)"];
+  const verdict = s => !s ? "—" : s.ci95[0] > 0 ? `<span class="pill ok">reliable gain</span>` : s.ci95[1] < 0 ? `<span class="pill bad">reliably worse</span>` : `<span class="pill no">no reliable gain</span>`;
+  const cell = s => s ? `${pts(s.gain_in_skill_points)} <span style="color:var(--muted)">[${pts(s.ci95[0])}, ${pts(s.ci95[1])}]</span>` : "—";
+  // V10: the same steps measured with LightGBM (v10_ladder_d24.json: diff_points / lo / hi in skill points)
+  const L10 = V.v10 && V.v10.ladder && V.v10.ladder.folds, hasL = L10 && L10.W && L10.W.steps && L10.S && L10.S.steps;
+  const asS = d => d ? {gain_in_skill_points: d.diff_points / 100, ci95: [d.lo / 100, d.hi / 100]} : null;
+  $("v7-steps").innerHTML = `<table><thead><tr><th>Adding</th><th class="n">Winter (forests)</th><th></th><th class="n">Spring–monsoon (forests)</th><th></th>${hasL ? `<th class="n">Winter (LightGBM, V10)</th><th></th><th class="n">Spring–monsoon (LightGBM)</th><th></th>` : ""}</tr></thead><tbody>` +
+    steps.map(k => { const pick = f => (bootE[f] && bootE[f].ladder_steps[k]) || (boot[f] && boot[f].ladder_steps[k]), w = pick("W"), s = pick("S");
+      const lw = hasL ? asS(L10.W.steps[k]) : null, ls = hasL ? asS(L10.S.steps[k]) : null;
+      return `<tr><td>${esc(k)}</td><td class="n">${cell(w)}</td><td>${verdict(w)}</td><td class="n">${cell(s)}</td><td>${verdict(s)}</td>` +
+        (hasL ? `<td class="n">${cell(lw)}</td><td>${verdict(lw)}</td><td class="n">${cell(ls)}</td><td>${verdict(ls)}</td>` : "") + `</tr>`; }).join("") + `</tbody></table>`;
+  $("v7-steps-note").textContent = "Weather helps in both seasons. Upwind stations help in winter (slow winds carry smog between cities) but not in the monsoon (rain washes it out). V8's multi-day trend clues (3- and 7-day averages, the last 24 hours minus the last 7 days, the neighbours' change since yesterday) give the biggest gain after weather, reliable in both seasons. V9's satellite fire clues looked worth adding on the last learning months (so a rule fixed beforehand adopted them), but on the tests they give no reliable gain on average; they help on winter hours with heavy fire smoke upwind (see the robustness list below). Nearby stations on their own add no reliable gain: an earlier single-forest run suggested they did, but that was the luck of one random seed. The travel-time version of upwind made winter worse, so it is not in the final model. The perfect-forecast row is an upper bound for V7's clues: real forecasts are less accurate." +
+    (hasL ? " Measured again with V10's LightGBM (right-hand columns), the multi-day trend is still the clear winner in both seasons; the neighbours' credit moves (plain nearby stations in winter, upwind stations and weather in spring–monsoon), so which form of the neighbour clues helps depends on the model; fire clues do not help LightGBM, which is why V10 leaves them out." : "");
+  // ranges
+  const R = V.rolling_conformal && V.rolling_conformal.folds, WC = V.warn_classifier && V.warn_classifier.folds;
+  if (R) {
+    const row = (label, k) => `<tr><td>${label}</td>` + ["W", "S"].map(f => { const e = k === "one" ? R[f].one_off_calibration : R[f][k];
+      return `<td class="n">${(e.coverage * 100).toFixed(1)}%</td><td class="n">${(e.worst_group_coverage * 100).toFixed(1)}%</td><td class="n">${e.median_width.toFixed(0)}</td>`; }).join("") + `</tr>`;
+    $("v7-ranges").innerHTML = `<table><thead><tr><th></th><th class="n">Winter</th><th class="n">worst group</th><th class="n">width</th><th class="n">Spring–monsoon</th><th class="n">worst group</th><th class="n">width</th></tr></thead><tbody>` +
+      row("Calibrated once, before the test", "one") + row("Rolling, last 7 days", "rolling_7d") + row("Rolling, last 14 days", "rolling_14d") + row("Rolling, last 28 days", "rolling_28d") + (R.W.final_rolling_14d && R.S.final_rolling_14d ? row("Rolling 14 days, around the final model", "final_rolling_14d") : "") + `</tbody></table>`;
+    $("v7-ranges-note").textContent = "Width is the typical range in µg/m³. Calibrating once used months from a different season and missed the target in spring–monsoon. Re-calibrating every day from the last few weeks of known results (only misses at least 2 days old, as a real forecaster would have) keeps coverage near 90% in both seasons and every station group, with narrower winter ranges. The last row wraps the ranges around the final model (which learned from every training month) instead of a separate model that left out the last two: same coverage, slightly narrower in winter.";
+    const w = (label, e) => `<tr><td>${label}</td>` + ["W", "S"].map(f => { const x = e(f); return `<td class="n">${x.precision != null ? (x.precision * 100).toFixed(0) + "%" : "—"}</td><td class="n">${x.recall != null ? (x.recall * 100).toFixed(0) + "%" : "—"}</td><td class="n">${x.f1 != null ? x.f1.toFixed(3) : "—"}</td>`; }).join("") + `</tr>`;
+    $("v7-warn").innerHTML = `<table><thead><tr><th></th><th class="n">Winter: right when warned</th><th class="n">Poor days caught</th><th class="n">F1</th><th class="n">Spring–monsoon: right</th><th class="n">caught</th><th class="n">F1</th></tr></thead><tbody>` +
+      w('"Same as now"', f => R[f].persistence_warnings) + w("Model, calibrated once", f => R[f].one_off_calibration.poor_warnings) + w("Model, rolling 14-day", f => R[f].rolling_14d.warnings_at_tau) +
+      (R.W.final_rolling_14d && R.S.final_rolling_14d ? w("Final model, rolling 14-day", f => R[f].final_rolling_14d.warnings_at_tau) : "") +
+      (WC && WC.W && WC.S && WC.W.regression_model ? w("Final model's forecast above 90", f => WC[f].regression_model) : "") +
+      (WC && WC.W && WC.S && WC.W.random_forest_classifier_v9 ? w("V9's classifier (3 forests)", f => WC[f].random_forest_classifier_v9) : "") +
+      (WC && WC.W && WC.S ? w(WC.W.random_forest_classifier_v9 ? "<b>V10 classifier (LightGBM)</b>" : "Poor-day classifier", f => WC[f].classifier) : "") + `</tbody></table>`;
+    const ciTxt = f => { const g = WC[f].f1_gain_vs_persistence_ci; return `${(WC[f].classifier.f1).toFixed(3)} vs ${(WC[f].persistence.f1).toFixed(3)}; 95% range of the gain ${g.lo >= 0 ? "+" : "−"}${Math.abs(g.lo).toFixed(3)} to ${g.hi >= 0 ? "+" : "−"}${Math.abs(g.hi).toFixed(3)}`; };
+    const regTxt = () => { const r = f => WC[f].regression_model.f1, p = f => WC[f].persistence.f1, d = f => r(f) > p(f) ? "ahead of" : "behind";
+      return `Comparing the final model's forecast with 90 is ${d("W")} "same as now" in winter (F1 ${r("W").toFixed(3)} vs ${p("W").toFixed(3)}) and ${d("S")} it in spring–monsoon (${r("S").toFixed(3)} vs ${p("S").toFixed(3)}): averages pull forecasts toward the middle, so Poor days get under-called.`; };
+    const verd = g => g.lo > 0 ? ", a reliable gain" : g.hi < 0 ? ", reliably worse" : ", likely better but not proven";
+    const relTxt2 = g => g.lo > 0 ? " reliably better" : g.hi < 0 ? ` slightly but reliably worse (${g.lo >= 0 ? "+" : "−"}${Math.abs(g.lo).toFixed(3)} to ${g.hi >= 0 ? "+" : "−"}${Math.abs(g.hi).toFixed(3)})` : ` not different (${g.lo >= 0 ? "+" : "−"}${Math.abs(g.lo).toFixed(3)} to ${g.hi >= 0 ? "+" : "−"}${Math.abs(g.hi).toFixed(3)})`;
+    const relTxt = f => { const g = WC[f].f1_gain_vs_regression_ci; return g.lo > 0 ? " reliable" : g.hi < 0 ? " reliably negative" : ` not proven (${g.lo >= 0 ? "+" : "−"}${Math.abs(g.lo).toFixed(3)} to ${g.hi >= 0 ? "+" : "−"}${Math.abs(g.hi).toFixed(3)})`; };
+    $("v7-warn-note").textContent = WC && WC.W && WC.S ?
+      `${WC.W.regression_model ? regTxt() : ""} The Poor-day classifier${D.v7.warn_classifier && D.v7.warn_classifier.model ? " (V10: LightGBM trained on the yes/no question itself)" : ", 3 forests trained on the yes/no question itself,"} against "same as now": winter F1 ${ciTxt("W")}${verd(WC.W.f1_gain_vs_persistence_ci)}; spring–monsoon ${ciTxt("S")}${verd(WC.S.f1_gain_vs_persistence_ci)}.${WC.W.f1_gain_vs_regression_ci ? ` Its gain over the forecast-above-90 rule is${relTxt("W")} in winter and${relTxt("S")} in spring–monsoon.` : ""}${WC.W.f1_gain_vs_v9_classifier_ci ? ` Against V9's forest classifier: winter${relTxt2(WC.W.f1_gain_vs_v9_classifier_ci)}, spring–monsoon${relTxt2(WC.S.f1_gain_vs_v9_classifier_ci)}; its chances are better calibrated (winter Brier score ${WC.W.brier.toFixed(3)} vs ${WC.W.random_forest_classifier_v9_brier.toFixed(3)}), which is what the decision-value card uses.` : ""} Every warning cut-off was chosen on the calibration months, never on the test.` :
+      "Honest result: overall warning accuracy (F1) is about the same as \"same as now\". The warning cut-off was chosen on the calibration months, never on the test.";
+  }
+  // V9: ranges on dangerous days
+  const DR = V.danger_ranges && V.danger_ranges.folds, fx = v => v == null ? "—" : `${(v * 100).toFixed(1)}%`;
+  if (DR && DR.W && DR.S) {
+    const ch = (V.danger_ranges.tuned_analysis || {}).chosen || "station";
+    const rr = (label, get) => `<tr><td>${label}</td>` + ["W", "S"].map(f => { const e = get(f);
+      return `<td class="n">${fx(e.coverage)}</td><td class="n">${fx(e.coverage_very_poor_or_worse)}</td><td class="n">${e.station_coverage["under_0.80"]}</td><td class="n">${e.median_width.toFixed(0)}</td>`; }).join("") + `</tr>`;
+    $("v9-danger").innerHTML = `<table><thead><tr><th>Ranges from the recent misses of</th><th class="n">Winter: all</th><th class="n">Very Poor+</th><th class="n">stations &lt;80%</th><th class="n">width</th><th class="n">Spring–monsoon: all</th><th class="n">Very Poor+</th><th class="n">stations &lt;80%</th><th class="n">width</th></tr></thead><tbody>` +
+      rr("the station's group (V7–V8)", f => DR[f].test.group) + rr("the station's group, level set on learning months", f => DR[f].tuned.group.test) +
+      rr("<b>each station itself (V9 method)</b>", f => DR[f].tuned[ch].test) + `</tbody></table>`;
+    const g = f => { const b = DR[f].tuned_chosen_vs_current_vp_coverage; return `${pts(b.diff)} points (95% range ${pts(b.lo)} to ${pts(b.hi)})`; };
+    $("v9-danger-note").textContent = `Width is the typical range in µg/m³. Building each station's range from its own misses of the last 28 days (still only misses at least 2 days old) keeps more of the dangerous hours inside: ${g("W")} in winter and ${g("S")} in spring–monsoon, compared with the V7–V8 ranges, and almost no station is left with a range that holds under 80% of its hours. Grouping by the forecast's AQI band or by the Poor-day chance did not help. The method and its level were chosen on the learning months. Spring–monsoon's worst hours are mostly sudden dust-season spikes that nothing known the day before points to, so many still fall outside.` +
+      (V.v10 && V.v10.fresh_danger_ranges ? (() => { const F = V.v10.fresh_danger_ranges, b = F.method_vs_group_vp_coverage;
+        return ` Fresh test (22 Sep – 17 Oct 2026): ${fx(F[F.method].test.coverage_very_poor_or_worse)} of the Very Poor+ hours inside instead of ${fx(F.group.test.coverage_very_poor_or_worse)} (${pts(b.diff)} points, 95% range ${pts(b.lo)} to ${pts(b.hi)}), stations under 80%: ${F.group.test.station_coverage["under_0.80"]} → ${F[F.method].test.station_coverage["under_0.80"]}.`; })() : "");
+  }
+  // V9: decision value
+  const DV = V.decision_value && V.decision_value.folds;
+  if (DV && DV.W && DV.S) {
+    const A = ["0.05", "0.2", "0.5"], fv = v => v == null ? "—" : `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}`;
+    const names = [["persistence", '"The last 24 hours were Poor"'], ["regression", "Forecast above 90"], ["classifier_recal", "<b>Poor-day chance, re-calibrated daily</b>"]];
+    $("v9-value").innerHTML = `<table><thead><tr><th>Action cost ÷ loss</th>` + ["Winter", "Spring–monsoon"].map(t => A.map((a, i) => `<th class="n">${i ? "" : t + ": "}${a}</th>`).join("")).join("") + `</tr></thead><tbody>` +
+      names.map(([k, lab]) => `<tr><td>${lab}</td>` + ["W", "S"].map(f => A.map(a => `<td class="n">${fv(DV[f].station_hour.poor.value[k][a])}</td>`).join("")).join("") + `</tr>`).join("") + `</tbody></table>`;
+    const allAbove = (f, lvl, o) => Object.values(DV[f][lvl].poor.ci_main_minus[o]).every(x => x.lo > 0);
+    const sev = DV.W.delhi_days && DV.W.delhi_days.severe, s20 = sev && sev["range_chance_p>=0.2"];
+    $("v9-value-note").textContent = `0.05 is a cheap action (an alert), 0.5 a costly one (closing schools). A yes/no forecast fits one trade-off; a chance lets each user act when it is at least their own ratio. ` +
+      `Against "the last 24 hours were Poor" the re-calibrated chance is ${["W", "S"].every(f => allAbove(f, "station_hour", "persistence") && allAbove(f, "city_day", "persistence")) ? "reliably better at every ratio tested (0.05 to 0.7), in both seasons, station by station and city by city" : "better at most ratios"}; ` +
+      `against "forecast above 90" it is better for cheap and medium actions and about level for costly ones.` +
+      (s20 ? ` Delhi's ${sev.actual_days} Severe winter days (city average above 250): acting whenever the ranges gave at least a 20% chance of Severe would have caught ${s20.caught} (with ${s20.false_alarms} false alarms); the forecast compared with 250 caught ${sev.regression.caught}.` : "") +
+      (V.v10 && V.v10.fresh_decision_value ? (() => { const c = V.v10.fresh_decision_value.folds.F.station_hour.poor.ci_main_minus.persistence, t = x => `${x.diff >= 0 ? "+" : "−"}${Math.abs(x.diff).toFixed(2)} (95% range ${x.lo >= 0 ? "+" : "−"}${Math.abs(x.lo).toFixed(2)} to ${x.hi >= 0 ? "+" : "−"}${Math.abs(x.hi).toFixed(2)})`;
+        return ` Fresh test, against "the last 24 hours were Poor": cheap action ${t(c["0.05"])}, medium ${t(c["0.2"])}, costly ${t(c["0.5"])}; only ${(V.v10.fresh_decision_value.folds.F.station_hour.poor.base_rate * 100).toFixed(1)}% of its hours were Poor, so only the cheap-action gain is proven.`; })() : "");
+  }
+  // V9: station outages
+  const OU = V.outage && V.outage.folds;
+  if (OU && OU.W && OU.S) {
+    $("v9-outage-card").hidden = false;
+    const bins = Object.keys(OU.W.by_bin), lab = {stale: "last known 24-h average", neighbours: "neighbours × usual ratio", normal: "V9 forest as is", aware: "outage-aware forest"};
+    $("v9-outage").innerHTML = `<table><thead><tr><th>Offline for</th><th>Test</th>` + Object.values(lab).map(t => `<th class="n">${t}</th>`).join("") + `<th class="n">no outage (V9 forest)</th></tr></thead><tbody>` +
+      ["W", "S"].flatMap(f => bins.map(b => { const e = OU[f].by_bin[b]; return `<tr><td>${b.replace("-", "–")} h</td><td>${f === "W" ? "winter" : "spring–monsoon"}</td>` +
+        Object.keys(lab).map(k => `<td class="n">${e.mae[k].toFixed(2)}</td>`).join("") + `<td class="n">${e.no_outage_mae.normal_forest.toFixed(2)}</td></tr>`; })).join("") + `</tbody></table>`;
+    const RO = V.outage.real_outages;
+    $("v9-outage-note").textContent = (RO ? `In the real data ${(RO.share_missing * 100).toFixed(1)}% of station-hours are missing. ` : "") +
+      `The outage-aware model is the same forest trained with simulated outages added and told how long the station has been silent; "no outage" is that forest on the same hours with all readings present. Single forests (seed 42).` +
+      (V.outage_lgbm ? " Repeated with LightGBM (V9's settings, with fire clues): fed the blanks it does not collapse, but is worse than the last known average at most outage lengths; trained for outages it beats it at every length up to a week, by 6–15%." : "");
+  }
+  // other horizons
+  const hz = [["h24", "24 hours ahead"], ["h1", "1 hour ahead"]].filter(([h]) => V.horizons[h]);
+  $("v7-horizons").innerHTML = hz.length ? `<table><thead><tr><th>Predicting</th><th>Test</th><th class="n">"Same as now" miss</th><th class="n">V6 clues</th><th class="n">V8 clues</th><th class="n">V9 clues (+ fire)</th><th class="n">V10 (LightGBM)</th></tr></thead><tbody>` +
+    hz.flatMap(([h, lab]) => ["W", "S"].filter(f => V.horizons[h][f]).map(f => { const m = V.horizons[h][f].models;
+      return `<tr><td>${lab}</td><td>${f === "W" ? "winter" : "spring–monsoon"}</td><td class="n">${m.M0_persistence ? m.M0_persistence.mae.toFixed(2) : "—"}</td><td class="n">${pct((m.M1_v6_clues_resid || {}).skill)}</td><td class="n">${pct((m.M7_plus_trend_resid || {}).skill)}</td><td class="n">${pct((m.M8_plus_fire_resid || {}).skill)}</td><td class="n"><b>${pct(((((V.v10 || {})[h] || {}).folds || {})[f] || {lightgbm_v10: {}}).lightgbm_v10.skill_vs_persistence)}</b></td></tr>`; })).join("") + `</tbody></table>` +
+    `<p class="note">Percentages: how much smaller the average miss is than "same as now". The first three columns are single forests that predict the change from now; at these horizons the fire clues did not help them. V10 is LightGBM with the clues its learning months chose (again V8's, without fire): nearly twice the forests' gain 1 hour ahead.${V.v10 && V.v10.h24 && V.v10.h24.folds.F ? ` On the fresh test: 24 hours ahead ${pct(V.v10.h24.folds.F.lightgbm_v10.skill_vs_persistence)}, 1 hour ahead ${pct(V.v10.h1.folds.F.lightgbm_v10.skill_vs_persistence)}.` : ""}</p>` : `<p class="note">Not run yet.</p>`;
+  // robustness
+  const S = D.sensitivity, C = D.scaling, items = [];
+  if (S) {
+    items.push(`<li><b>Faulty-station rule:</b> tried ${S.rule8.settings_tried} threshold settings; ${S.rule8.caught_in_every_setting.length} stations are caught in every one, so the rule is not an accident of one setting.</li>`);
+    const g = S.anomalies.grid.filter(x => x.min_miss === 50).map(x => x.share);
+    items.push(`<li><b>Unusual readings:</b> from loosest to strictest setting, ${(Math.max(...g) * 100).toFixed(2)}% to ${(Math.min(...g) * 100).toFixed(2)}% of hours flagged: stable.</li>`);
+    items.push(`<li><b>Station groups:</b> re-grouping 80% samples agrees moderately with the full grouping (score ${S.kmeans.stability_k6.mean_ari} where 1 = identical), so the groups are a useful summary, not sharp categories.</li>`);
+  }
+  items.push(`<li><b>Random seeds:</b> retraining a forest with a different random seed moved its winter score by up to 1.5 points, so the ladder models are each the average of 3 forests (seeds shown as ticks above). This changed one conclusion for the forests: nearby stations alone give no reliable gain, while upwind stations still do in winter. (LightGBM barely changes with its seed, and for it the credit moves; see the steps table.)</li>`);
+  const FE = V.fire_effect && V.fire_effect.folds;
+  if (FE && FE.W && FE.W.by_upwind_fire && FE.W.by_upwind_fire.heavy) { const h = FE.W.by_upwind_fire.heavy, n = FE.W.all.hours;
+    items.push(`<li><b>Where fire clues help:</b> on winter hours with heavy fire smoke upwind (over ${V.fire_effect.heavy_mw.toLocaleString("en-US")} MW of upwind fire power in the last 24 h, ${(h.hours / n * 100).toFixed(0)}% of winter hours) the average miss falls from ${h.mae_v8.toFixed(2)} to ${h.mae_v9.toFixed(2)} µg/m³ (95% range of the change ${h.lo < 0 ? "−" : "+"}${Math.abs(h.lo).toFixed(2)} to ${h.hi < 0 ? "−" : "+"}${Math.abs(h.hi).toFixed(2)}). On other hours, and in spring–monsoon, they add nothing.</li>`); }
+  const LG = V.lgbm && V.lgbm.folds;
+  if (LG && LG.W && LG.S) { const g = f => LG[f].lgbm_minus_rf_skill, sg = v => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(1)}`;
+    items.push(`<li><b>A stronger standard model:</b> LightGBM on the same clues, tuned on the last learning months, beats the final forests: winter ${pct(LG.W.lightgbm.skill_vs_persistence)} vs ${pct(LG.W.random_forest_ens3.skill_vs_persistence)} (difference ${sg(g("W").diff_points)} points, 95% range ${sg(g("W").lo)} to ${sg(g("W").hi)}), spring–monsoon ${pct(LG.S.lightgbm.skill_vs_persistence)} vs ${pct(LG.S.random_forest_ens3.skill_vs_persistence)} (${sg(g("S").diff_points)}, ${sg(g("S").lo)} to ${sg(g("S").hi)}). The dangerous-day ranges and the decision-value findings hold around its forecasts too.${V.outage_lgbm ? " During station outages it does not collapse like the forests, but still needs outage-aware training to beat the last known average." : ""} V10 switched to it.</li>`); }
+  items.push(`<li><b>Another learner:</b> Gradient-Boosted Trees, aimed straight at the average miss, were tried on the last two learning months before V8: 2.2% better than "same as now" against 8.6% for the forest, so they were dropped without touching the test.</li>`);
+  items.push(`<li><b>Tree settings:</b> tuned on the last two learning months only. 100 trees scored slightly better there, but on the winter test one 100-tree forest did worse than the 60-tree one; averaging 3 forests is what made the results steady.</li>`);
+  const EB = V.embargo_check && V.embargo_check.folds;
+  if (EB && EB.W && EB.S) items.push(`<li><b>Train/test boundary:</b> a 24-hour target made just before a test period starts reaches about 12 hours into it. Retraining V7's final model without its last training day gives winter ${pct(EB.W.skill_embargo)} instead of ${pct(EB.W.skill_final)} and spring–monsoon ${pct(EB.S.skill_embargo)} instead of ${pct(EB.S.skill_final)}: the overlap made no real difference.</li>`);
+  if (C) items.push(`<li><b>Scaling:</b> Spark on 1/2/4/8 cores: ${Object.entries(C.speedup).map(([k, v]) => `${k} → ${v}×`).join(", ")}. About ${(C.amdahl_serial_share * 100).toFixed(0)}% of the job can't be split, so one laptop tops out near ${C.max_speedup_this_machine}×; a real cluster with many disks is needed beyond that.</li>`);
+  $("v7-robust").innerHTML = `<ul style="margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:.86rem">${items.join("")}</ul>`;
+}
+
+const pretty = k => ({linear_regression:"Linear Regression", random_forest:"Random Forest", random_forest_log:"Random Forest (log scale)",
+  random_forest_v3_clues:"Random Forest (V3 clues)", random_forest_log_v3_clues:"Random Forest, log scale (V3 clues)",
+  gradient_boosted_trees:"Gradient-Boosted Trees"})[k] || k;
+})();
+</script>
