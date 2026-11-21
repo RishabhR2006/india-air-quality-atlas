@@ -33,6 +33,15 @@ The server (Flask, served by Waitress) also answers a small read-only JSON API:
 
 To host the server online, `render.yaml` sets it up on Render's free plan (New + > Blueprint > this repository).
 
+## Offline copy
+
+```
+python make_offline.py India_Air_Quality_Atlas_Website.zip
+```
+
+Builds a zip that works without a server: unzip it and double-click `index.html`. Browsers block `fetch()` on
+pages opened from disk, so the offline copy puts the two data files into `data.js`, loaded by a plain `<script>`.
+
 ## Data
 
 OpenAQ (openaq.org), Indian government reference monitors (CPCB). OpenAQ holds no Indian data for Nov 2022 – Jan 2025.
