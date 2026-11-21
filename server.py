@@ -12,6 +12,8 @@ API (JSON, read-only):
     /api/cities                         every city with a forecast, with its forecast scorecard
     /api/forecast/<city>?days=30        day-by-day: actual, forecast, "same as yesterday", 90% range, Poor-day warning
     /api/stations?city=<city>           monitors with their long-run pollutant averages
+    /api/latest/<city>                  the latest data: today's forecast, the chance of a Poor day, the last 24 h of
+                                        readings, and the daily forecasts since 22 Sep 2026 (src/latest_v10.py)
 """
 import datetime as dt
 import json
@@ -25,6 +27,8 @@ DATA = json.loads((SITE / "dashboard_data.json").read_text(encoding="utf-8"))
 FV = json.loads((SITE / "forecast_view.json").read_text(encoding="utf-8"))
 START = dt.date.fromisoformat(FV["start"])
 FIELDS = {"a": "actual", "f": "forecast", "b": "same_as_yesterday", "lo": "range_low", "hi": "range_high", "w": "poor_day_warning"}
+LV_PATH = SITE / "latest_view.json"
+LV = json.loads(LV_PATH.read_text(encoding="utf-8")) if LV_PATH.exists() else None
 
 app = Flask(__name__, static_folder=None)
 app.json.sort_keys = False
@@ -72,6 +76,33 @@ def forecast(city):
             row["poor_day_warning"] = bool(row["poor_day_warning"])
         rows.append(row)
     return {"city": c, "station": v["station"], "unit": "PM2.5, µg/m³, 24-hour mean", "scorecard": v["sum"], "days": rows}
+
+
+@app.get("/api/latest/<city>")
+def latest(city):
+    if LV is None:
+        abort(404, description="no latest data on this server")
+    c = next((k for k in LV["cities"] if k.lower() == city.lower()), None)
+    if c is None:
+        abort(404, description=f"no latest forecast for city '{city}' ({len(LV['cities'])} cities have one, e.g. Delhi, Mumbai, Kolkata)")
+    v, start = LV["cities"][c], dt.date.fromisoformat(LV["start"])
+    rows = []
+    for i in range(len(v["f"])):
+        if v["f"][i] is None:
+            continue
+        row = {"date": (start + dt.timedelta(days=i)).isoformat(), **{out: v[k][i] for k, out in FIELDS.items() if k in v}}
+        if row.get("poor_day_warning") is not None:
+            row["poor_day_warning"] = bool(row["poor_day_warning"])
+        rows.append(row)
+    nx = v.get("next")
+    r24 = LV["readings"]["last24"].get(c)
+    return {"city": c, "station": v["station"], "unit": "PM2.5, µg/m³, 24-hour mean", "updated": LV["made"],
+            "readings_until": LV["readings"]["last_hour"],
+            "today": None if nx is None else {"forecast_made": f"{LV['newest_issue_day']} {LV['issue_hour']:02d}:00",
+                                              "forecast": nx["f"], "range_low": nx["lo"], "range_high": nx["hi"],
+                                              "chance_of_poor_day": nx["p_poor"], "poor_day_warning": bool(nx["warn"])},
+            "last_24_hours": None if r24 is None else {"pm25": r24[0], "stations": r24[1]},
+            "scorecard": v["sum"], "days": rows}
 
 
 @app.get("/api/stations")

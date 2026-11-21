@@ -6,7 +6,7 @@ Writes website/docs/ (GitHub Pages serves this folder; server.py serves it too):
     index.html           the interactive dashboard
     how-it-works.html    "how the model works"
     versions.html        "every version compared"
-    dashboard_data.json, forecast_view.json, img/*.png
+    dashboard_data.json, forecast_view.json, latest_view.json (the "Latest" section), img/*.png
 
 What changes from docs_src: each page gets a proper <!doctype html> head (claude.ai added one when publishing),
 links between the pages point to this site instead of claude.ai, and the dashboard footer links to the other two pages.
@@ -52,8 +52,9 @@ def main():
     OUT.mkdir(exist_ok=True)
     for src, name in PAGES.items():
         (OUT / name).write_text(page(src), encoding="utf-8", newline="\n")
-    for f in ("dashboard_data.json", "forecast_view.json"):
-        shutil.copy2(SRC / "dashboard" / f, OUT / f)
+    for f in ("dashboard_data.json", "forecast_view.json", "latest_view.json"):
+        if (SRC / "dashboard" / f).exists() or f != "latest_view.json":   # latest_view.json: src/latest_v10.py (optional)
+            shutil.copy2(SRC / "dashboard" / f, OUT / f)
     (OUT / "img").mkdir(exist_ok=True)
     for png in (SRC / "img").glob("*.png"):
         shutil.copy2(png, OUT / "img" / png.name)

@@ -30,6 +30,7 @@ The server (Flask, served by Waitress) also answers a small read-only JSON API:
 | `/api/cities` | every city with a forecast, and its forecast scorecard |
 | `/api/forecast/<city>?days=30` | day by day: actual, forecast, "same as yesterday", 90% range, Poor-day warning |
 | `/api/stations?city=<city>` | monitors and their long-run pollutant averages |
+| `/api/latest/<city>` | the latest data: today's forecast, the chance of a Poor day, the last 24 hours of readings, and every daily forecast since 22 Sep 2026 |
 
 To host the server online, `render.yaml` sets it up on Render's free plan (New + > Blueprint > this repository).
 

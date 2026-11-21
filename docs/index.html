@@ -172,7 +172,7 @@ tr.hl td{background:var(--accent-soft);font-weight:600}
   <header>
     <div class="eyebrow">BDA Project · Dashboard</div>
     <h1>India Air Quality Atlas</h1>
-    <p class="lede">Hourly readings from India's government monitoring stations, collected from OpenAQ, cleaned and analysed with Hadoop HDFS and Apache Spark. Pick a pollutant and a city: the map, rankings and charts all follow. All numbers are precomputed by the pipeline and loaded from data files: this is an offline results atlas, not a live feed, and it does not run the model in your browser.</p>
+    <p class="lede">Hourly readings from India's government monitoring stations, collected from OpenAQ, cleaned and analysed with Hadoop HDFS and Apache Spark. Pick a pollutant and a city: the map, rankings and charts all follow. All numbers are precomputed by the pipeline and loaded from data files: this is a results atlas, not a live feed, and it does not run the model in your browser. The Latest section is brought up to date by re-running the pipeline on new OpenAQ data.</p>
     <div class="meta" id="meta">Loading data…</div>
   </header>
 
@@ -182,6 +182,28 @@ tr.hl td{background:var(--accent-soft);font-weight:600}
     <div class="fgroup"><span class="flabel" id="mm-l">Map colour</span><div class="seg" id="mapmode" role="group" aria-labelledby="mm-l"></div></div>
   </div>
 
+  <section id="latest" hidden>
+    <div class="sec-h"><h2>Latest: the final model on new data, up to today</h2><p id="lt-lede"></p></div>
+    <div class="kpis" id="lt-kpis"></div>
+    <div class="grid g-map">
+      <div class="card chart" id="lfc-card">
+        <div class="card-h"><h3 id="lfc-title">Latest forecasts vs what happened</h3><span class="sub" id="lfc-station"></span></div>
+        <p class="sub" id="lfc-sub"></p>
+        <div id="lfc"></div>
+        <div class="keys" id="lfc-keys"></div>
+        <p class="note" id="lfc-sum"></p>
+        <details class="tbl"><summary>Show as a table</summary><div class="scroll" id="lfc-tbl" style="max-height:340px;overflow-y:auto"></div></details>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Most polluted cities, last 7 days</h3></div>
+        <p class="sub" id="lt-rank-sub"></p>
+        <ol class="rank" id="lt-rank"></ol>
+      </div>
+    </div>
+    <p class="note" id="lt-note"></p>
+  </section>
+
+  <div id="study-h" hidden><div class="sec-h" style="margin-top:40px"><h2>The study: Feb 2025 – Sep 2026</h2><p>Everything from here on is the project's results. The new data above does not change any of them.</p></div></div>
   <div class="kpis" id="kpis"></div>
 
   <div class="grid g-map">
@@ -352,8 +374,10 @@ fetch("dashboard_data.json").then(r => r.json()).then(d => { D = d; init(); }).c
   $("meta").textContent = "Couldn't load the data file (dashboard_data.json). Reload the page to try again.";
 });
 let FV = null;   // the forecast view loads separately, so the rest of the page doesn't wait for it
-let fcW = 0; addEventListener("resize", () => { const w = $("fc").clientWidth; if (FV && D && Math.abs(w - fcW) > 40) { fcW = w; renderForecast(); } });
+let LV = null;   // latest_view.json: the final model on data that arrived after the tests (optional)
+let fcW = 0; addEventListener("resize", () => { const w = $("fc").clientWidth; if ((FV || LV) && D && Math.abs(w - fcW) > 40) { fcW = w; renderForecast(); renderLatest(); } });
 fetch("forecast_view.json").then(r => r.ok ? r.json() : null).then(d => { FV = d; if (D) renderForecast(); }).catch(() => {});
+fetch("latest_view.json").then(r => r.ok ? r.json() : null).then(d => { LV = d; if (D) renderLatest(); }).catch(() => {});
 
 function init(){
   const c = D.cleaning || {};
@@ -370,24 +394,31 @@ function init(){
   buildMap(); renderAll(); renderStatic();
 }
 function setCity(c){ state.city = c; $("city").value = c; save(); renderAll(); }
-function renderAll(){ renderKpis(); renderMap(); renderRank(); renderCycles(); renderCityErr(); renderForecast(); }
+function renderAll(){ renderKpis(); renderMap(); renderRank(); renderCycles(); renderCityErr(); renderForecast(); renderLatest(); }
 
 /* ---------------- Forecast vs what happened ---------------- */
 function renderForecast(){
   if (!FV || !FV.cities) return;
+  drawFC(FV, "fc", {
+    title: c => `Forecast vs what happened: ${c}`,
+    sub: (c, shown) => (shown ? "" : `${state.city} has too few forecast days, so ${c} is shown. `) +
+      `One forecast a day, made at ${FV.issue_hour} am for the average PM2.5 over the next 24 hours (µg/m³), on days the model never saw.${FV.ranges === "per_station" ? " The 90% range is built from this station's own recent misses." : ""}${FV.warn_source === "classifier" ? " Warnings come from the Poor-day classifier." : ""} Pick a city above to change it.`,
+    split: d => d.getUTCDate() === 1 && d.getUTCMonth() === 2, left: "winter test", right: "spring–monsoon test"});
+}
+/* one chart of daily forecasts against what happened: the study's test days (fc) or the latest days (lfc) */
+function drawFC(FV, id, o){
   const names = Object.keys(FV.cities).sort();
   if (!names.length) return;
-  $("fc-card").hidden = false;
+  $(id + "-card").hidden = false;
   const fallback = FV.cities["Delhi"] ? "Delhi" : names[0];
   const c = state.city && FV.cities[state.city] ? state.city : fallback, v = FV.cities[c], n = FV.days;
   const t0 = Date.parse(FV.start + "T00:00:00Z");
   const date = i => new Date(t0 + i * 864e5);
   const dLab = i => date(i).toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric", timeZone:"UTC"});
-  $("fc-title").textContent = `Forecast vs what happened: ${c}`;
-  $("fc-station").textContent = `station ${v.station}`;
-  $("fc-sub").textContent = (state.city && !FV.cities[state.city] ? `${state.city} has too few forecast days, so ${c} is shown. ` : "") +
-    `One forecast a day, made at ${FV.issue_hour} am for the average PM2.5 over the next 24 hours (µg/m³), on days the model never saw.${FV.ranges === "per_station" ? " The 90% range is built from this station's own recent misses." : ""}${FV.warn_source === "classifier" ? " Warnings come from the Poor-day classifier." : ""} Pick a city above to change it.`;
-  const el = $("fc"), W = Math.max(320, Math.round(el.clientWidth || 1100)), H = 300, L = 46, R = 12, T = 22, B = 62, ph = H - T - B;   // drawn at the real width, so text stays readable on phones
+  $(id + "-title").textContent = o.title(c);
+  $(id + "-station").textContent = `station ${v.station}`;
+  $(id + "-sub").textContent = o.sub(c, !(state.city && !FV.cities[state.city]));
+  const el = $(id), W = Math.max(320, Math.round(el.clientWidth || 1100)), H = 300, L = 46, R = 12, T = 22, B = 62, ph = H - T - B;   // drawn at the real width, so text stays readable on phones
   const vals = [...v.a, ...v.f].filter(x => x != null);
   const nice = niceMax(Math.max(100, ...vals) * 1.1), max = nice.max;
   const x = i => L + (W - L - R) * i / (n - 1), y = val => T + ph * (1 - Math.min(val, max) / max);
@@ -395,13 +426,17 @@ function renderForecast(){
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily forecast and actual PM2.5 for ${esc(c)}">`;
   for (let k = 0; k <= nice.n; k++) { const val = max * k / nice.n, yy = y(val);
     s += `<line class="${k ? "gridl" : "base"}" x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${fmtTick(val)}</text>`; }
-  // months along the bottom, and where the second test begins
-  for (let i = 0; i < n; i++) { const d = date(i); if (d.getUTCDate() !== 1) continue;
+  // months along the bottom (short spans: every 7th day), and where the second part begins
+  const weekly = n < 120;
+  for (let i = 0; i < n; i++) { const d = date(i);
+    if (o.split(d, i)) s += `<line x1="${x(i)}" x2="${x(i)}" y1="${T-14}" y2="${T+ph}" stroke="${muted}" stroke-dasharray="3 3"/>` +
+      `<text x="${x(i)-6}" y="${T-6}" text-anchor="end">${o.left}</text><text x="${x(i)+6}" y="${T-6}">${o.right}</text>`;
+    if (weekly) { if (i % 7 || (W < 700 && i % 14)) continue;
+      s += `<text x="${x(i)}" y="${H-6}" text-anchor="middle">${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}</text>`; continue; }
+    if (d.getUTCDate() !== 1) continue;
     if (W < 700 && d.getUTCMonth() % 2 === 0) continue;   // narrow screens: every other month (the dashed line marks March)
     const m = MONTHS[d.getUTCMonth()] + (d.getUTCMonth() === 0 ? ` ’${String(d.getUTCFullYear()).slice(2)}` : "");
-    s += `<text x="${x(i)}" y="${H-6}" text-anchor="middle">${m}</text>`;
-    if (d.getUTCMonth() === 2) s += `<line x1="${x(i)}" x2="${x(i)}" y1="${T-14}" y2="${T+ph}" stroke="${muted}" stroke-dasharray="3 3"/>` +
-      `<text x="${x(i)-6}" y="${T-6}" text-anchor="end">winter test</text><text x="${x(i)+6}" y="${T-6}">spring–monsoon test</text>`; }
+    s += `<text x="${x(i)}" y="${H-6}" text-anchor="middle">${m}</text>`; }
   // 90% range as a light band (contiguous runs only)
   let band = "", run = [];
   const flush = () => { if (run.length > 1) band += "M" + run.map(i => `${x(i).toFixed(1)},${y(v.hi[i]).toFixed(1)}`).join("L") +
@@ -428,22 +463,70 @@ function renderForecast(){
     const i = Math.max(0, Math.min(n - 1, Math.round((m.x - L) / (W - L - R) * (n - 1))));
     hov.innerHTML = `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${T+ph}" stroke="${css("--line")}"/>` +
       [[v.a[i], ink], [v.f[i], s1]].map(([val, col]) => val == null ? "" : `<circle cx="${x(i)}" cy="${y(val)}" r="4" fill="${col}" stroke="${css("--surface")}" stroke-width="2"/>`).join("");
-    tip.innerHTML = v.a[i] == null ? `<b>${dLab(i)}</b><br>No forecast this day` :
-      `<b>${dLab(i)}</b><br>What happened: <b>${f1(v.a[i])}</b><br>Forecast: <b>${f1(v.f[i])}</b> (range ${f1(v.lo[i])}–${f1(v.hi[i])})<br>` +
+    tip.innerHTML = v.f[i] == null ? `<b>${dLab(i)}</b><br>No forecast this day` :
+      `<b>${dLab(i)}</b><br>What happened: <b>${v.a[i] == null ? "not known yet" : f1(v.a[i])}</b><br>Forecast: <b>${f1(v.f[i])}</b> (range ${f1(v.lo[i])}–${f1(v.hi[i])})<br>` +
       `"Same as last 24 h": ${f1(v.b[i])}<br>Poor-day warning: ${v.w[i] === 1 ? "<b>yes</b>" : "no"}`;
     tip.hidden = false; const box = el.getBoundingClientRect(); let tx = e.clientX - box.left + 12; if (tx + 230 > box.width) tx -= 244;
     tip.style.left = tx + "px"; tip.style.top = (e.clientY - box.top - 10) + "px";
   });
   svg.addEventListener("mouseleave", () => { hov.innerHTML = ""; tip.hidden = true; });
-  $("fc-keys").innerHTML = `<span><i style="background:${ink}"></i>What happened</span><span><i style="background:${s1};height:3px"></i>Forecast</span>` +
+  $(id + "-keys").innerHTML = `<span><i style="background:${ink}"></i>What happened</span><span><i style="background:${s1};height:3px"></i>Forecast</span>` +
     `<span><i style="background:${s1};opacity:.3;height:10px;border-radius:2px"></i>90% range</span>` +
     `<span><i style="background:${poorC};height:9px;width:9px;border-radius:2px"></i>Poor day</span><span><i style="background:${ink2};height:9px;width:9px;border-radius:2px"></i>Warning issued</span>`;
   const u = v.sum;
-  $("fc-sum").textContent = `Over ${u.days} days the forecast missed by ${u.mae_forecast} µg/m³ on average, against ${u.mae_same} for "same as the last 24 hours". ` +
+  $(id + "-sum").textContent = `Over ${u.days} days the forecast missed by ${u.mae_forecast} µg/m³ on average, against ${u.mae_same} for "same as the last 24 hours". ` +
     `The true value fell inside the 90% range on ${(u.in_range * 100).toFixed(0)}% of days. ` +
     (u.poor_days || u.warned ? `${u.poor_days} Poor day${u.poor_days === 1 ? "" : "s"}; ${u.warned} warning${u.warned === 1 ? "" : "s"} issued, ${u.caught} of them on a day that turned out Poor.` : "No Poor days and no warnings.");
-  const rows = []; for (let i = 0; i < n; i++) if (v.a[i] != null) rows.push([dLab(i), f1(v.a[i]), f1(v.f[i]), `${f1(v.lo[i])}–${f1(v.hi[i])}`, f1(v.b[i]), v.w[i] === 1 ? "yes" : ""]);
-  $("fc-tbl").innerHTML = tableHtml(["Forecast made", "Happened", "Forecast", "90% range", "Same as last 24 h", "Warning"], rows);
+  const rows = []; for (let i = 0; i < n; i++) if (v.f[i] != null) rows.push([dLab(i), v.a[i] == null ? "not known yet" : f1(v.a[i]), f1(v.f[i]), `${f1(v.lo[i])}–${f1(v.hi[i])}`, f1(v.b[i]), v.w[i] === 1 ? "yes" : ""]);
+  $(id + "-tbl").innerHTML = tableHtml(["Forecast made", "Happened", "Forecast", "90% range", "Same as last 24 h", "Warning"], rows);
+}
+
+/* ---------------- Latest: the frozen final model on data that arrived after the tests ---------------- */
+function renderLatest(){
+  if (!LV || !LV.cities || !Object.keys(LV.cities).length) return;
+  $("latest").hidden = false; $("study-h").hidden = false;
+  const names = Object.keys(LV.cities).sort();
+  const c = state.city && LV.cities[state.city] ? state.city : (LV.cities["Delhi"] ? "Delhi" : names[0]);
+  const v = LV.cities[c], nx = v.next, R = LV.readings || {}, mon = (LV.monitoring || {}).new_days;
+  const day = s => new Date(Date.parse(s + "T00:00:00Z"));
+  const dl = (d, y) => d.toLocaleDateString("en-GB", {day:"numeric", month:"short", year: y ? "numeric" : undefined, timeZone:"UTC"});
+  const hr = s => { const d = new Date(s.replace(" ", "T") + "Z"); return `${dl(d, true)}, ${String(d.getUTCHours()).padStart(2, "0")}:00`; };
+  const issue = day(LV.newest_issue_day), until = new Date(issue.getTime() + 864e5);
+  const pct = x => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}%`;
+  $("lt-lede").textContent = `The final model (V10), exactly as tested and not retrained on anything new, applied to OpenAQ data recorded after the project's tests: readings up to ${hr(R.last_hour)} India time. ` +
+    `Forecasts are made at ${LV.issue_hour} am each day for the average PM2.5 over the next 24 hours. Updated ${LV.made}.`;
+  const l24 = R.last24 && R.last24[c], tiles = [
+    [`${esc(c)} · forecast, ${LV.issue_hour} am ${dl(issue)} to ${LV.issue_hour} am ${dl(until)}`,
+      nx ? `${fmt(nx.f, "pm25")}<small>µg/m³</small>` : "—",
+      nx ? `${BANDS[band(nx.f, "pm25")]} · 90% range ${fmt(nx.lo, "pm25")}–${fmt(nx.hi, "pm25")} · station ${esc(v.station)}` : "no forecast for this station today"],
+    ["Chance of a Poor day (above 90)", nx ? `${Math.round(nx.p_poor * 100)}%` : "—",
+      nx ? `${nx.warn ? "<b>Warning issued</b>" : "No warning"} (the model warns from ${Math.round(LV.cutoff * 100)}%)` : ""],
+    [`${esc(c)} · measured, last 24 hours`, l24 ? `${fmt(l24[0], "pm25")}<small>µg/m³</small>` : "—",
+      l24 ? `${BANDS[band(l24[0], "pm25")]} · average of ${l24[1]} station${l24[1] > 1 ? "s" : ""}; all India ${fmt(R.last24_national, "pm25")}` : "no readings in the last 24 hours"],
+    ["The model on the new days", mon ? pct(mon.skill_vs_persistence) : "—",
+      mon ? `smaller average miss than "same as the last 24 hours"; every station, forecasts made ${dl(day(mon.first_forecast.slice(0, 10)))} – ${dl(day(mon.last_forecast.slice(0, 10)))} (95% range ${mon.skill_ci_points.lo.toFixed(1)} to ${mon.skill_ci_points.hi.toFixed(1)} points)` : ""],
+  ];
+  $("lt-kpis").innerHTML = tiles.map(([k, val, d]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${val}</div><div class="d">${d}</div></div>`).join("");
+  const split = Math.round((day(LV.new_from) - day(LV.start)) / 864e5);
+  drawFC(LV, "lfc", {
+    title: c => `Latest forecasts vs what happened: ${c}`,
+    sub: (c, shown) => (shown ? "" : `${state.city} has too few recent forecast days, so ${c} is shown. `) +
+      `One forecast a day at ${LV.issue_hour} am, the same way as the chart in the V10 section below. Left of the dashed line: the fresh test's days (22 Sep – 16 Oct), forecast again by this update as a check. Right of it: days that arrived after the project's tests. The last point is today's forecast, whose outcome is not known yet.`,
+    split: (d, i) => i === split, left: "fresh test", right: "new days"});
+  const rk = Object.entries(R.last7d || {}), mx = rk.length ? rk[0][1][0] : 1;
+  $("lt-rank-sub").textContent = `Average PM2.5 over the last 7 days of readings (µg/m³), to ${hr(R.last_hour)} · ${rk.length} cities. All India: ${fmt(R.last7d_national, "pm25")}. Click a city to select it.`;
+  const show = rk.slice(0, 15), si = rk.findIndex(([n]) => n === c); if (si >= 15) show.push(rk[si]);
+  $("lt-rank").innerHTML = show.map(([n, [val, st]]) => `<li class="${n === c ? "sel" : ""}" data-c="${esc(n)}" title="${esc(n)}: ${fmt(val, "pm25")} µg/m³, ${st} station${st > 1 ? "s" : ""}">
+      <span class="pos">${rk.findIndex(([m]) => m === n) + 1}</span><span class="name">${esc(n)}</span>
+      <span><span class="bar" style="display:block;width:${(val / mx * 100).toFixed(1)}%;background:var(--aqi${band(val, "pm25") + 1})"></span></span>
+      <span class="val">${fmt(val, "pm25")}</span></li>`).join("");
+  $("lt-rank").onclick = e => { const li = e.target.closest("li"); if (li && D.cities[li.dataset.c]) setCity(li.dataset.c === state.city ? "" : li.dataset.c); };
+  const ck = LV.check || {};
+  $("lt-note").textContent = `Data: OpenAQ's archive up to ${dl(day(LV.data.archive_newest_day), true)}, then OpenAQ's live service (hourly averages) up to the latest hour; weather from Open-Meteo (ERA5, with the service's best estimate for the most recent days). ` +
+    `Cleaned and built with the project's own rules and code. ` +
+    (mon ? `On the new days, over every station: average miss ${mon.mae.toFixed(1)} µg/m³ against ${mon.same_as_last_24h_mae.toFixed(1)} for "same as the last 24 hours"; the 90% range held ${(mon.range_coverage * 100).toFixed(0)}% of hours${mon.range_coverage < 0.885 ? " (a little under its 90% target)" : ""}; Poor-day warnings F1 ${mon.warning_f1.toFixed(2)} against ${mon.same_as_now_f1.toFixed(2)} for "the last 24 hours were Poor". ` : "") +
+    (ck.skill_fresh_test_files != null ? `Check: on ${ck.matched_hours.toLocaleString("en-US")} fresh-test hours this update scores ${pct(ck.skill_this_pipeline)} against the pre-registered result's ${pct(ck.skill_fresh_test_files)} on the same hours (the data was downloaded again, so a few readings differ). ` : "") +
+    `The scores on the new days are a running check, not a pre-registered test.`;
 }
 
 /* ---------------- KPIs ---------------- */

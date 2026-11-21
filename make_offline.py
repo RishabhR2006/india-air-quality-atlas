@@ -1,7 +1,7 @@
 """Offline copy of the website as a zip: unzip, double-click index.html, done (no server, no install).
 
-The live dashboard loads dashboard_data.json and forecast_view.json with fetch(), which browsers block for pages
-opened from disk. The offline copy puts both into data.js (a plain <script>) and the page reads them from there.
+The live dashboard loads dashboard_data.json, forecast_view.json and latest_view.json with fetch(), which browsers block
+for pages opened from disk. The offline copy puts them into data.js (a plain <script>) and the page reads them from there.
 Before zipping, every file is checked for the API keys in the project's .env (when that file exists).
 
     python make_offline.py <out.zip>        (run from anywhere; reads docs/ next to this file)
@@ -37,17 +37,19 @@ def build(stage):
     for f in ("how-it-works.html", "versions.html"):
         shutil.copy2(SRC / f, stage / f)
     shutil.copytree(SRC / "img", stage / "img")
-    data = json.loads((SRC / "dashboard_data.json").read_text(encoding="utf-8"))
-    fv = json.loads((SRC / "forecast_view.json").read_text(encoding="utf-8"))
+    load = lambda f: json.loads((SRC / f).read_text(encoding="utf-8")) if (SRC / f).exists() else None  # noqa: E731
+    js = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))  # noqa: E731
     (stage / "data.js").write_text(
-        "// All numbers the dashboard shows (same as dashboard_data.json and forecast_view.json on the website).\n"
-        "window.ATLAS_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
-        "window.ATLAS_FV = " + json.dumps(fv, ensure_ascii=False, separators=(",", ":")) + ";\n",
+        "// All numbers the dashboard shows (the same as dashboard_data.json, forecast_view.json and latest_view.json).\n"
+        f"window.ATLAS_DATA = {js(load('dashboard_data.json'))};\n"
+        f"window.ATLAS_FV = {js(load('forecast_view.json'))};\n"
+        f"window.ATLAS_LV = {js(load('latest_view.json'))};\n",
         encoding="utf-8")
     html = (SRC / "index.html").read_text(encoding="utf-8")
     for old, new in [
         ('fetch("dashboard_data.json").then(r => r.json())', "Promise.resolve(window.ATLAS_DATA)"),
         ('fetch("forecast_view.json").then(r => r.ok ? r.json() : null)', "Promise.resolve(window.ATLAS_FV || null)"),
+        ('fetch("latest_view.json").then(r => r.ok ? r.json() : null)', "Promise.resolve(window.ATLAS_LV || null)"),
         ("<script>", '<script src="data.js"></script>\n<script>'),
     ]:
         assert html.count(old) == 1, f"index.html changed, update make_offline.py: {old}"
